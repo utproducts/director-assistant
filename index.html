@@ -1578,7 +1578,7 @@
             <p id="overviewSubtitle">Welcome back!</p>
           </div>
           <div style="display:flex; gap:10px; align-items:center;">
-            <button class="btn btn-secondary" id="dashImportBtn" onclick="importFlEvents()">⬇️ Import FL Events</button>
+            <button class="btn btn-secondary" id="dashImportBtn" onclick="importFlEvents(event)">⬇️ Import Events</button>
             <button class="btn btn-primary" onclick="showCreateEventModal()">+ New Event</button>
           </div>
         </div>
@@ -2200,7 +2200,7 @@
             <p style="color:var(--text-secondary); font-size:14px; margin-top:4px;">Manage your Florida tournaments & teams</p>
           </div>
           <div style="display:flex; gap:10px;">
-            <button class="btn btn-secondary" id="ecImportBtn" onclick="importFlEvents()" title="Pull Florida events for your directors from flbaseball.usssa.com">⬇️ Import FL Events</button>
+            <button class="btn btn-secondary" id="ecImportBtn" onclick="importFlEvents(event)" title="Pull your directors' events straight from USSSA's official API">⬇️ Import Events</button>
             <button class="btn btn-primary" onclick="showCreateEventModal()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               New Event
@@ -2232,12 +2232,13 @@
         <div class="card" style="padding:0; overflow:hidden;">
           <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
             <h3 style="font-size:16px; font-weight:600;">Events</h3>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <select id="ecSportFilter" onchange="loadECEvents()" style="padding:6px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--navy-light); font-size:13px; color:var(--text-primary);">
-                <option value="">All Sports</option>
-                <option value="baseball">Baseball</option>
-                <option value="fastpitch">Fastpitch</option>
-              </select>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="hidden" id="ecSportFilter" value="">
+              <div style="display:inline-flex; background:var(--navy); border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden;">
+                <button type="button" class="ec-sport-seg" data-sport="" onclick="setEcSport('', this)" style="padding:6px 12px; border:none; background:var(--blue-bright); color:#fff; font-size:13px; font-weight:600; cursor:pointer;">All</button>
+                <button type="button" class="ec-sport-seg" data-sport="baseball" onclick="setEcSport('baseball', this)" style="padding:6px 12px; border:none; background:transparent; color:var(--text-primary); font-size:13px; cursor:pointer;">⚾ Baseball</button>
+                <button type="button" class="ec-sport-seg" data-sport="fastpitch" onclick="setEcSport('fastpitch', this)" style="padding:6px 12px; border:none; background:transparent; color:var(--text-primary); font-size:13px; cursor:pointer;">🥎 Fastpitch</button>
+              </div>
               <select id="ecStateFilter" onchange="loadECEvents()" style="padding:6px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--navy-light); font-size:13px; color:var(--text-primary);">
                 <option value="">All States</option>
               </select>
@@ -4024,7 +4025,7 @@ This is a one-time submission — your link will be used for all events this sea
       var cardsEl = document.getElementById('overviewEventCards');
       if (list.length === 0) {
         cardsEl.innerHTML = '<div style="text-align:center; padding:34px; color:var(--text-muted);">No upcoming events yet. '
-          + '<button class="btn btn-secondary btn-sm" style="margin-left:8px;" onclick="importFlEvents()">⬇️ Import FL Events</button></div>';
+          + '<button class="btn btn-secondary btn-sm" style="margin-left:8px;" onclick="importFlEvents(event)">⬇️ Import Events</button></div>';
         return;
       }
       cardsEl.innerHTML = list.map(function(e) {
@@ -8383,6 +8384,18 @@ async function saveBcastTemplate() {
     function eventSport(e) {
       return (e.sport || 'baseball').toString().toLowerCase();
     }
+    // Baseball / Fastpitch segmented toggle (drives the hidden ecSportFilter).
+    function setEcSport(val, btn) {
+      const inp = document.getElementById('ecSportFilter');
+      if (inp) inp.value = val;
+      document.querySelectorAll('.ec-sport-seg').forEach(b => {
+        const active = b === btn;
+        b.style.background = active ? 'var(--blue-bright)' : 'transparent';
+        b.style.color = active ? '#fff' : 'var(--text-primary)';
+        b.style.fontWeight = active ? '600' : '400';
+      });
+      if (typeof loadECEvents === 'function') loadECEvents();
+    }
     // Fill the State dropdown from the events we have, preserving the current selection.
     function populateEcStateFilter(events) {
       const sel = document.getElementById('ecStateFilter');
@@ -8394,19 +8407,20 @@ async function saveBcastTemplate() {
       if (states.includes(current)) sel.value = current;
     }
 
-    async function importFlEvents() {
-      if (!confirm('Import Florida events from flbaseball.usssa.com for your directors (Rutherford, Miller, Hassett, Hannaseck)?\n\nIt scans all event pages and adds or updates matching events. This can take ~30 seconds.')) return;
-      const btn = document.getElementById('ecImportBtn');
+    async function importFlEvents(ev) {
+      if (!confirm('Import events from USSSA for your directors (Rutherford, Miller, D. Hannaseck, M. Hannaseck, Hassett, Stiegler)?\n\nPulls Baseball & Fastpitch events straight from USSSA’s official API, with logos and venues, then adds or updates them. This can take up to a minute.')) return;
+      const btn = (ev && ev.currentTarget) || document.getElementById('ecImportBtn') || document.getElementById('dashImportBtn');
       const orig = btn ? btn.innerHTML : '';
       if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Importing…'; }
       try {
-        const resp = await fetch(API_BASE + '/api/ec/import-flbaseball-events', {
+        const resp = await fetch(API_BASE + '/api/ec/import-usssa-events', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({})
         });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error || 'Import failed');
-        showToast('✅ ' + data.matched + ' matched — ' + data.created + ' added, ' + data.updated + ' updated' + (data.errors ? ', ' + data.errors + ' errors' : ''));
+        showToast('✅ ' + data.found + ' events — ' + data.created + ' added, ' + data.updated + ' updated' + (data.errors ? ', ' + data.errors + ' errors' : ''));
         if (typeof loadECEvents === 'function') loadECEvents();
+        if (typeof loadOverviewCards === 'function') loadOverviewCards();
       } catch (err) {
         showToast('❌ Import error: ' + err.message);
       } finally {
