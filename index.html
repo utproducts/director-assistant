@@ -6569,15 +6569,41 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
 </div></body></html>`;
     }
 
-    // ─── Preview ───
+    // ─── Preview (in-app overlay, Desktop/Mobile toggle) ───
     function ebPreviewFull() {
       const html = ebBuildHtml()
         .replace(/\{\{coach_first_name\}\}/g, 'Coach')
         .replace(/\{\{team_name\}\}/g, 'Thunder 12U')
         .replace(/\{\{age_group\}\}/g, '12U')
+        .replace(/\{\{team_class\}\}/g, 'AAA')
         .replace(/\{\{season\}\}/g, '2026');
-      const win = window.open('', '_blank', 'width=660,height=820');
-      win.document.write('<html><head><title>Email Preview</title></head><body style="margin:0;padding:20px;background:#e8e8e8;">' + html + '</body></html>');
+      document.getElementById('ebPreviewOverlay')?.remove();
+      const ov = document.createElement('div');
+      ov.id = 'ebPreviewOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,15,30,.78);z-index:3000;display:flex;flex-direction:column;align-items:center;';
+      ov.innerHTML =
+        '<div style="display:flex;gap:8px;align-items:center;padding:14px;">'
+        + '<button id="ebPvDesktop" class="btn btn-sm">🖥 Desktop</button>'
+        + '<button id="ebPvMobile" class="btn btn-sm">📱 Mobile</button>'
+        + '<button id="ebPvClose" class="btn btn-sm" style="margin-left:12px;">✕ Close</button>'
+        + '</div>'
+        + '<div style="flex:1;overflow:auto;width:100%;display:flex;justify-content:center;padding:0 12px 28px;">'
+        + '<iframe id="ebPvFrame" style="width:600px;max-width:96%;height:100%;border:none;background:#fff;border-radius:10px;box-shadow:0 12px 44px rgba(0,0,0,.45);"></iframe>'
+        + '</div>';
+      document.body.appendChild(ov);
+      const frame = document.getElementById('ebPvFrame');
+      frame.srcdoc = html;
+      function setMode(w, which) {
+        frame.style.width = w;
+        const d = document.getElementById('ebPvDesktop'), m = document.getElementById('ebPvMobile');
+        d.style.cssText = 'background:' + (which==='d'?'#fff;color:#0a1628':'transparent;color:#fff') + ';font-weight:700;border:1px solid #fff;';
+        m.style.cssText = 'background:' + (which==='m'?'#fff;color:#0a1628':'transparent;color:#fff') + ';font-weight:700;border:1px solid #fff;';
+      }
+      document.getElementById('ebPvDesktop').onclick = () => setMode('600px','d');
+      document.getElementById('ebPvMobile').onclick = () => setMode('375px','m');
+      document.getElementById('ebPvClose').onclick = () => ov.remove();
+      ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+      setMode('600px','d');
     }
 
     // ─── Recipient count ───
