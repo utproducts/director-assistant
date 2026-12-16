@@ -2254,7 +2254,6 @@
                 <option value="name">Sort: Name (A–Z)</option>
                 <option value="state">Sort: State (A–Z)</option>
                 <option value="teams">Sort: Most teams</option>
-                <option value="missing_gc">Sort: Most missing GC</option>
               </select>
             </div>
           </div>
@@ -8500,8 +8499,11 @@ async function saveBcastTemplate() {
         const st = eventState(e);
         const stateBadge = st ? '<span style="display:inline-block; background:var(--navy-light); border:1px solid var(--border); color:var(--text-secondary); font-size:10px; font-weight:700; letter-spacing:0.5px; padding:1px 6px; border-radius:6px; margin-right:8px; vertical-align:middle;">' + st + '</span>' : '';
 
+        const evIcon = eventSport(e) === 'fastpitch' ? '🥎' : '⚾';
         return '<div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; cursor:pointer;" onclick="showEventDetail(\'' + e.id + '\')">' +
-          '<div style="flex:1; min-width:200px;">' +
+          '<div style="display:flex; align-items:center; gap:14px; flex:1; min-width:200px;">' +
+            '<div style="width:44px; height:44px; flex-shrink:0; border-radius:10px; background:var(--navy-light); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:22px;">' + evIcon + '</div>' +
+            '<div style="flex:1;">' +
             '<div style="font-size:15px; font-weight:600;">' + stateBadge + (e.name || e.event_name || 'Untitled') + '</div>' +
             '<div style="font-size:12px; color:var(--text-muted); margin-top:2px;">' +
               (e.start_date || '') + ' to ' + (e.end_date || '') +
@@ -8509,20 +8511,13 @@ async function saveBcastTemplate() {
               (e.age_groups?.length ? ' • ' + e.age_groups.join(', ') : '') +
             '</div>' +
             (e.director_name ? '<div style="font-size:12px; color:var(--text-muted);">Director: ' + e.director_name + '</div>' : '') +
+            '</div>' +
           '</div>' +
           '<div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">' +
-            '<div style="text-align:center; min-width:55px;">' +
+            (counts.total > 0 ? '<div style="text-align:center; min-width:55px;">' +
               '<div style="font-size:18px; font-weight:700;">' + counts.total + '</div>' +
               '<div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px;">Teams</div>' +
-            '</div>' +
-            '<div style="text-align:center; min-width:55px;">' +
-              '<div style="font-size:18px; font-weight:700; color:' + (allLinked ? 'var(--success)' : 'var(--text-primary)') + ';">' + counts.linked + '</div>' +
-              '<div style="font-size:10px; color:var(--success); text-transform:uppercase; letter-spacing:0.5px;">GC Linked</div>' +
-            '</div>' +
-            '<div style="text-align:center; min-width:55px;">' +
-              '<div style="font-size:18px; font-weight:700; color:' + (missing > 0 ? 'var(--danger)' : 'var(--success)') + ';">' + missing + '</div>' +
-              '<div style="font-size:10px; color:' + (missing > 0 ? 'var(--danger)' : 'var(--success)') + '; text-transform:uppercase; letter-spacing:0.5px;">Missing GC</div>' +
-            '</div>' +
+            '</div>' : '') +
             '<span style="padding:4px 10px; border-radius:12px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; color:' + statusColor + '; background:' + statusColor + '15;">' + (e.status || 'setup') + '</span>' +
             '<button onclick="event.stopPropagation(); deleteEventConfirm(\'' + e.id + '\')" style="background:none; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 8px; cursor:pointer; color:var(--text-muted); font-size:12px;" title="Delete event">🗑</button>' +
           '</div>' +
@@ -8555,7 +8550,7 @@ async function saveBcastTemplate() {
               '<span id="ecChev-' + key + '" style="display:inline-block; width:14px;">' + (isOpen ? '▾' : '▸') + '</span> ' + label +
               ' <span style="font-weight:500; color:var(--text-muted);">• ' + list.length + ' event' + (list.length !== 1 ? 's' : '') + '</span>' +
             '</div>' +
-            '<div style="font-size:11px; color:var(--text-muted);">' + gTeams + ' teams' + (gMissing > 0 ? ' • <span style="color:var(--danger);">' + gMissing + ' missing GC</span>' : '') + '</div>' +
+            '<div style="font-size:11px; color:var(--text-muted);">' + (gTeams > 0 ? gTeams + ' teams' : '') + '</div>' +
           '</div>' +
           '<div id="ecState-' + key + '" style="display:' + (isOpen ? 'block' : 'none') + ';">' +
             list.map(renderEventCard).join('') +
