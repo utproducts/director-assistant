@@ -1594,12 +1594,12 @@
             <div class="stat-value" id="statUpcoming" style="color:var(--blue-bright);">—</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Teams</div>
-            <div class="stat-value" id="statTotalTeams">—</div>
+            <div class="stat-label">⚾ Baseball</div>
+            <div class="stat-value" id="statBaseball">—</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Coaches</div>
-            <div class="stat-value" id="statCoaches" style="color:var(--success);">—</div>
+            <div class="stat-label">🥎 Fastpitch</div>
+            <div class="stat-value" id="statFastpitch" style="color:var(--success);">—</div>
           </div>
         </div>
 
@@ -1607,7 +1607,14 @@
         <div class="card" style="margin-bottom:20px;">
           <div class="card-header">
             <h3>Upcoming Events</h3>
-            <button class="btn btn-secondary btn-sm" onclick="switchPage('event-central', document.querySelector('[onclick*=event-central]'))">All Events →</button>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <div style="display:inline-flex; background:var(--navy); border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden;">
+                <button type="button" class="dash-sport-seg" data-sport="" onclick="setDashSport('', this)" style="padding:6px 12px; border:none; background:var(--blue-bright); color:#fff; font-size:13px; font-weight:600; cursor:pointer;">All</button>
+                <button type="button" class="dash-sport-seg" data-sport="baseball" onclick="setDashSport('baseball', this)" style="padding:6px 12px; border:none; background:transparent; color:var(--text-primary); font-size:13px; cursor:pointer;">⚾</button>
+                <button type="button" class="dash-sport-seg" data-sport="fastpitch" onclick="setDashSport('fastpitch', this)" style="padding:6px 12px; border:none; background:transparent; color:var(--text-primary); font-size:13px; cursor:pointer;">🥎</button>
+              </div>
+              <button class="btn btn-secondary btn-sm" onclick="switchPage('event-central', document.querySelector('[onclick*=event-central]'))">All Events →</button>
+            </div>
           </div>
           <div class="card-body" style="padding:16px;" id="overviewEventCards">
             <div style="text-align:center; padding:30px; color:var(--text-muted);">Loading events...</div>
@@ -3998,29 +4005,49 @@ This is a one-time submission — your link will be used for all events this sea
       loadSettings();
     }
     
+    var dashSportFilter = '';
+    var overviewAllEvts = [];
+    function setDashSport(val, btn) {
+      dashSportFilter = val;
+      document.querySelectorAll('.dash-sport-seg').forEach(function(b) {
+        var active = b === btn;
+        b.style.background = active ? 'var(--blue-bright)' : 'transparent';
+        b.style.color = active ? '#fff' : 'var(--text-primary)';
+        b.style.fontWeight = active ? '600' : '400';
+      });
+      renderOverviewEventList();
+    }
+
     async function loadOverviewCards() {
       var today = new Date().toISOString().split('T')[0];
 
       var { data: allEvts } = await scopeQuery(sb.from('ec_events').select('*')).order('start_date', { ascending: true });
-      allEvts = allEvts || [];
+      overviewAllEvts = allEvts || [];
 
-      var activeEvents = allEvts.filter(function(e) { return e.start_date <= today && e.end_date >= today; });
-      var upcomingEvents = allEvts.filter(function(e) { return e.start_date > today; });
-      var list = activeEvents.concat(upcomingEvents).slice(0, 12);
+      var baseball = overviewAllEvts.filter(function(e) { return eventSport(e) === 'baseball'; }).length;
+      var fastpitch = overviewAllEvts.filter(function(e) { return eventSport(e) === 'fastpitch'; }).length;
+      var activeEvents = overviewAllEvts.filter(function(e) { return e.start_date <= today && e.end_date >= today; });
+      var upcomingEvents = overviewAllEvts.filter(function(e) { return e.start_date > today; });
 
-      // Counts
-      var { count: teamCount } = await sb.from('ec_event_teams').select('id', { count: 'exact', head: true });
-      var coachCount = 0;
-      try { var r = await sb.from('crm_contacts').select('id', { count: 'exact', head: true }).eq('is_active', true); coachCount = r.count || 0; } catch (e) {}
-
-      document.getElementById('statActiveEvents').textContent = allEvts.length;
+      document.getElementById('statActiveEvents').textContent = overviewAllEvts.length;
       var upEl = document.getElementById('statUpcoming'); if (upEl) upEl.textContent = (activeEvents.length + upcomingEvents.length);
-      document.getElementById('statTotalTeams').textContent = (teamCount || 0).toLocaleString();
-      var coEl = document.getElementById('statCoaches'); if (coEl) coEl.textContent = coachCount.toLocaleString();
+      var bEl = document.getElementById('statBaseball'); if (bEl) bEl.textContent = baseball.toLocaleString();
+      var fEl = document.getElementById('statFastpitch'); if (fEl) fEl.textContent = fastpitch.toLocaleString();
 
       document.getElementById('overviewSubtitle').textContent = activeEvents.length > 0
         ? activeEvents.length + ' event' + (activeEvents.length > 1 ? 's' : '') + ' happening now'
         : (upcomingEvents.length > 0 ? upcomingEvents.length + ' upcoming event' + (upcomingEvents.length > 1 ? 's' : '') : 'Your Florida tournaments at a glance');
+
+      renderOverviewEventList();
+    }
+
+    function renderOverviewEventList() {
+      var today = new Date().toISOString().split('T')[0];
+      var evts = overviewAllEvts;
+      if (dashSportFilter) evts = evts.filter(function(e) { return eventSport(e) === dashSportFilter; });
+      var activeEvents = evts.filter(function(e) { return e.start_date <= today && e.end_date >= today; });
+      var upcomingEvents = evts.filter(function(e) { return e.start_date > today; });
+      var list = activeEvents.concat(upcomingEvents).slice(0, 12);
 
       var cardsEl = document.getElementById('overviewEventCards');
       if (list.length === 0) {
@@ -4033,6 +4060,7 @@ This is a one-time submission — your link will be used for all events this sea
         var statusText = isActive ? 'LIVE' : 'UPCOMING';
         var statusColor = isActive ? 'var(--danger)' : 'var(--blue-bright)';
         var ages = (e.age_groups && e.age_groups.length) ? e.age_groups.join(', ') : '';
+        var sportIcon = eventSport(e) === 'fastpitch' ? '🥎' : '⚾';
         var dir = e.director_name || '';
         return '<div onclick="switchPage(\'event-central\', document.querySelector(\'[onclick*=event-central]\'))" style="background:var(--navy-light); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:10px; cursor:pointer; transition:border-color .2s;" onmouseover="this.style.borderColor=\'var(--blue-bright)\'" onmouseout="this.style.borderColor=\'var(--border)\'">' +
           '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">' +
@@ -4041,7 +4069,7 @@ This is a one-time submission — your link will be used for all events this sea
               '<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">📅 ' + (e.start_date || '') + ' → ' + (e.end_date || '') + '</div>' +
               '<div style="font-size:12px; color:var(--text-muted);">📍 ' + (e.venue || e.location || '—') + '</div>' +
               (dir ? '<div style="font-size:12px; color:var(--text-muted);">👤 ' + dir + '</div>' : '') +
-              (ages ? '<div style="font-size:12px; color:var(--text-muted);">⚾ ' + ages + '</div>' : '') +
+              (ages ? '<div style="font-size:12px; color:var(--text-muted);">' + sportIcon + ' ' + ages + '</div>' : '') +
             '</div>' +
             '<span style="flex:none; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:.5px; color:' + statusColor + '; background:' + statusColor + '18;">' + statusText + '</span>' +
           '</div>' +
