@@ -2562,11 +2562,10 @@
         <div class="page-header">
           <div>
             <h1>CRM</h1>
-            <p>Coach & Team Database</p>
+            <p>Director & event contacts</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-blue btn-sm" onclick="generateGcTokens()">🔗 Generate GC Tokens</button>
-            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('crmImportFile').click()">📥 Import CSV</button>
+            <button class="btn btn-secondary btn-sm" onclick="importFlEvents(event)">⬇️ Import Events</button>
             <input type="file" id="crmImportFile" accept=".csv" style="display:none" onchange="importCrmCsv(event)">
           </div>
         </div>
@@ -2575,23 +2574,19 @@
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:24px;" id="crmSummaryCards">
           <div class="card" style="padding:16px; text-align:center;">
             <div style="font-size:28px; font-weight:800; color:var(--text-primary);" id="crmTotalContacts">—</div>
-            <div style="font-size:12px; color:var(--text-muted);">Coaches</div>
+            <div style="font-size:12px; color:var(--text-muted);">Contacts</div>
           </div>
           <div class="card" style="padding:16px; text-align:center;">
-            <div style="font-size:28px; font-weight:800; color:#3b82f6;" id="crmTotalPlayers">—</div>
-            <div style="font-size:12px; color:var(--text-muted);">Players</div>
-          </div>
-          <div class="card" style="padding:16px; text-align:center;">
-            <div style="font-size:28px; font-weight:800; color:#2ecc71;" id="crmGcCollected">—</div>
-            <div style="font-size:12px; color:var(--text-muted);">GC Collected</div>
-          </div>
-          <div class="card" style="padding:16px; text-align:center;">
-            <div style="font-size:28px; font-weight:800; color:#f59e0b;" id="crmGcPending">—</div>
-            <div style="font-size:12px; color:var(--text-muted);">GC Pending</div>
+            <div style="font-size:28px; font-weight:800; color:var(--blue-bright);" id="crmTotalEvents">—</div>
+            <div style="font-size:12px; color:var(--text-muted);">Events</div>
           </div>
           <div class="card" style="padding:16px; text-align:center;">
             <div style="font-size:28px; font-weight:800; color:#8b5cf6;" id="crmHasEmail">—</div>
-            <div style="font-size:12px; color:var(--text-muted);">Has Email</div>
+            <div style="font-size:12px; color:var(--text-muted);">With Email</div>
+          </div>
+          <div class="card" style="padding:16px; text-align:center;">
+            <div style="font-size:28px; font-weight:800; color:#2ecc71;" id="crmHasPhone">—</div>
+            <div style="font-size:12px; color:var(--text-muted);">With Phone</div>
           </div>
           <div class="card" style="padding:16px; text-align:center;">
             <div style="font-size:28px; font-weight:800; color:#3b82f6;" id="crmStates">—</div>
@@ -2599,47 +2594,18 @@
           </div>
         </div>
 
-        <!-- GC Progress by State -->
-        <div class="card" style="margin-bottom:20px;">
-          <div class="card-header"><h3>GC Collection Progress by State</h3></div>
-          <div class="card-body" id="crmGcProgress" style="padding:0;">
-            <div style="padding:20px; color:var(--text-muted); text-align:center;">Loading...</div>
-          </div>
-        </div>
-
-        <!-- Coaches / Players Toggle -->
-        <div style="display:flex; gap:0; margin-bottom:20px; background:var(--navy); border-radius:var(--radius-sm); padding:4px; max-width:300px;">
-          <button id="crmTabCoaches" onclick="switchCrmView('coaches')" style="flex:1; padding:10px 16px; border:none; background:var(--red); color:white; font-family:'DM Sans',sans-serif; font-size:14px; font-weight:600; cursor:pointer; border-radius:6px; transition:all 0.2s;">Coaches</button>
-          <button id="crmTabPlayers" onclick="switchCrmView('players')" style="flex:1; padding:10px 16px; border:none; background:transparent; color:var(--text-secondary); font-family:'DM Sans',sans-serif; font-size:14px; font-weight:600; cursor:pointer; border-radius:6px; transition:all 0.2s;">Players</button>
-        </div>
-
         <!-- Filters -->
         <div class="card" style="margin-bottom:20px;">
           <div class="card-body" style="padding:12px;">
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-              <input type="text" id="crmSearch" placeholder="Search teams, coaches, phones, emails..." onkeyup="crmPage=0; clearTimeout(window._crmT); window._crmT=setTimeout(loadCrmContacts, 400);" style="flex:2; min-width:200px; padding:10px 14px; background:var(--navy); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-primary); font-family:'DM Sans',sans-serif;">
-              <select id="crmFilterState" onchange="crmLoad()" style="padding:10px; background:var(--navy); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-primary); font-family:'DM Sans',sans-serif;">                
-                <option value="" selected>All States</option>                
-                <option value="FL">Florida</option>
-                <option value="GA">Georgia</option>
-                <option value="AL">Alabama</option>
-                <option value="LA">Louisiana</option>
-                <option value="MS">Mississippi</option>
-                <option value="NC">North Carolina</option>
-                <option value="SC">South Carolina</option>
+              <input type="text" id="crmSearch" placeholder="Search by name, email, phone, event..." onkeyup="clearTimeout(window._crmT); window._crmT=setTimeout(loadCrm, 300);" style="flex:2; min-width:200px; padding:10px 14px; background:var(--navy); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-primary); font-family:'DM Sans',sans-serif;">
+              <select id="crmFilterState" onchange="loadCrm()" style="padding:10px; background:var(--navy); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-primary); font-family:'DM Sans',sans-serif;">
+                <option value="" selected>All States</option>
               </select>
-              <select id="crmFilterAge" onchange="crmLoad()" style="padding:10px; background:var(--navy); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-primary); font-family:'DM Sans',sans-serif;">
-                <option value="">All Ages</option>
-                <option>7U</option><option>8U</option><option>9U</option><option>10U</option>
-                <option>11U</option><option>12U</option><option>13U</option><option>14U</option>
-                <option>15U</option><option>16U</option><option>17U</option><option>18U</option>
-              </select>
-              <select id="crmFilterGc" onchange="crmPage=0; loadCrmContacts()" style="padding:10px; background:var(--navy); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-primary); font-family:'DM Sans',sans-serif;">
-                <option value="">All GC Status</option>
-                <option value="unknown">No GC Yet</option>
-                <option value="submitted">GC Submitted</option>
-                <option value="confirmed">GC Confirmed</option>
-                <option value="no_gc">No GC Used</option>
+              <select id="crmFilterSport" onchange="loadCrm()" style="padding:10px; background:var(--navy); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-primary); font-family:'DM Sans',sans-serif;">
+                <option value="">All Sports</option>
+                <option value="baseball">⚾ Baseball</option>
+                <option value="fastpitch">🥎 Fastpitch</option>
               </select>
             </div>
           </div>
@@ -2654,24 +2620,18 @@
             <table style="width:100%; border-collapse:collapse; font-size:13px;">
               <thead>
                 <tr style="border-bottom:1px solid var(--border); text-align:left;">
-                  <th style="padding:12px 16px; color:var(--text-muted); font-weight:600;">Team</th>
-                  <th style="padding:12px 8px; color:var(--text-muted); font-weight:600;">Coach</th>
-                  <th style="padding:12px 8px; color:var(--text-muted); font-weight:600;">Age</th>
-                  <th style="padding:12px 8px; color:var(--text-muted); font-weight:600;">State</th>
+                  <th style="padding:12px 16px; color:var(--text-muted); font-weight:600;">Contact</th>
                   <th style="padding:12px 8px; color:var(--text-muted); font-weight:600;">Email</th>
                   <th style="padding:12px 8px; color:var(--text-muted); font-weight:600;">Phone</th>
-                  <th style="padding:12px 8px; color:var(--text-muted); font-weight:600;">GC</th>
+                  <th style="padding:12px 8px; color:var(--text-muted); font-weight:600;">Events</th>
+                  <th style="padding:12px 8px; color:var(--text-muted); font-weight:600;">States</th>
+                  <th style="padding:12px 8px; color:var(--text-muted); font-weight:600;">Sport</th>
                 </tr>
               </thead>
               <tbody id="crmTableBody">
-                <tr><td colspan="7" style="padding:40px; text-align:center; color:var(--text-muted);">Loading contacts...</td></tr>
+                <tr><td colspan="6" style="padding:40px; text-align:center; color:var(--text-muted);">Loading contacts...</td></tr>
               </tbody>
             </table>
-          </div>
-          <div style="padding:12px 16px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border);">
-            <button class="btn btn-secondary btn-sm" id="crmPrevBtn" onclick="crmPaginate(-1)" disabled>← Prev</button>
-            <span style="color:var(--text-muted); font-size:13px;" id="crmPageInfo">Page 1</span>
-            <button class="btn btn-secondary btn-sm" id="crmNextBtn" onclick="crmPaginate(1)">Next →</button>
           </div>
         </div>
 
@@ -5604,6 +5564,91 @@ function showPlayerHistory(id) {
 }
     const API_BASE = 'https://unrivaled-connect-backend.onrender.com';
 
+    // ===== CRM: director & event contacts, derived from imported events =====
+    async function loadCrm() {
+      const body = document.getElementById('crmTableBody');
+      try {
+        const q = (typeof scopeQuery === 'function') ? scopeQuery(sb.from('ec_events').select('*')) : sb.from('ec_events').select('*');
+        let { data: evts } = await q;
+        evts = evts || [];
+
+        // Build unique contacts keyed by email (fallback to name)
+        const map = new Map();
+        evts.forEach(e => {
+          const name = (e.director_name || '').trim();
+          const email = (e.director_email || '').trim().toLowerCase();
+          const phone = (e.director_phone || '').trim();
+          if (!name && !email) return;
+          const key = email || name.toLowerCase();
+          if (!map.has(key)) map.set(key, { name: name || email, email: e.director_email || '', phone, events: [], states: new Set(), sports: new Set() });
+          const c = map.get(key);
+          if (!c.name && name) c.name = name;
+          if (!c.email && e.director_email) c.email = e.director_email;
+          if (!c.phone && phone) c.phone = phone;
+          c.events.push(e.name || e.event_name || 'Event');
+          const st = (typeof eventState === 'function') ? eventState(e) : '';
+          if (st) c.states.add(st);
+          c.sports.add((typeof eventSport === 'function') ? eventSport(e) : 'baseball');
+        });
+        let contacts = [...map.values()].sort((a, b) => b.events.length - a.events.length);
+
+        // Populate the State filter from the data (preserve selection)
+        const stateSel = document.getElementById('crmFilterState');
+        if (stateSel) {
+          const cur = stateSel.value;
+          const allStates = [...new Set(contacts.flatMap(c => [...c.states]))].sort();
+          stateSel.innerHTML = '<option value="">All States</option>' + allStates.map(s => `<option value="${s}">${s}</option>`).join('');
+          if (allStates.includes(cur)) stateSel.value = cur;
+        }
+
+        // Summary (reflects the full, unfiltered contact set)
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        setTxt('crmTotalContacts', contacts.length.toLocaleString());
+        setTxt('crmTotalEvents', evts.length.toLocaleString());
+        setTxt('crmHasEmail', contacts.filter(c => c.email).length.toLocaleString());
+        setTxt('crmHasPhone', contacts.filter(c => c.phone).length.toLocaleString());
+        setTxt('crmStates', new Set(contacts.flatMap(c => [...c.states])).size);
+        const badge = document.getElementById('crmCount'); if (badge) badge.textContent = contacts.length.toLocaleString();
+
+        // Apply filters
+        const search = (document.getElementById('crmSearch')?.value || '').trim().toLowerCase();
+        const stateF = document.getElementById('crmFilterState')?.value || '';
+        const sportF = document.getElementById('crmFilterSport')?.value || '';
+        let rows = contacts;
+        if (stateF) rows = rows.filter(c => c.states.has(stateF));
+        if (sportF) rows = rows.filter(c => c.sports.has(sportF));
+        if (search) rows = rows.filter(c =>
+          (c.name || '').toLowerCase().includes(search) ||
+          (c.email || '').toLowerCase().includes(search) ||
+          (c.phone || '').toLowerCase().includes(search) ||
+          c.events.some(ev => ev.toLowerCase().includes(search)));
+
+        const cnt = document.getElementById('crmResultCount');
+        if (cnt) cnt.textContent = rows.length === contacts.length ? '(' + rows.length + ')' : '(' + rows.length + ' of ' + contacts.length + ')';
+
+        if (!rows.length) {
+          body.innerHTML = '<tr><td colspan="6" style="padding:40px; text-align:center; color:var(--text-muted);">' +
+            (evts.length ? 'No contacts match these filters.' : 'No events imported yet. Click <strong>⬇️ Import Events</strong> to pull your directors’ events.') + '</td></tr>';
+          return;
+        }
+        body.innerHTML = rows.map(c => {
+          const sportIcons = [...c.sports].map(s => s === 'fastpitch' ? '🥎' : '⚾').join(' ');
+          const states = [...c.states].sort().join(', ') || '—';
+          return '<tr style="border-bottom:1px solid var(--border);">' +
+            '<td style="padding:11px 16px; font-weight:600;">' + (c.name || '—') + '</td>' +
+            '<td style="padding:11px 8px;">' + (c.email ? '<a href="mailto:' + c.email + '" style="color:var(--blue-bright);">' + c.email + '</a>' : '<span style="color:var(--text-muted);">—</span>') + '</td>' +
+            '<td style="padding:11px 8px; color:var(--text-secondary);">' + (c.phone || '—') + '</td>' +
+            '<td style="padding:11px 8px; text-align:center; font-weight:600;">' + c.events.length + '</td>' +
+            '<td style="padding:11px 8px; color:var(--text-secondary);">' + states + '</td>' +
+            '<td style="padding:11px 8px;">' + sportIcons + '</td>' +
+          '</tr>';
+        }).join('');
+      } catch (err) {
+        console.error('CRM load error:', err);
+        if (body) body.innerHTML = '<tr><td colspan="6" style="padding:30px; text-align:center; color:var(--text-muted);">Could not load contacts. ' + err.message + '</td></tr>';
+      }
+    }
+
     async function loadCrmSummary() {
       try {
         // Query DA Supabase directly for coach stats
@@ -7320,11 +7365,9 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
       if (overlay) overlay.classList.remove('open');
 
       // Load CRM data when navigating to CRM page
-      if (page === 'crm' && typeof loadCrmSummary === 'function') {
-        loadCrmSummary();
-        loadCrmGcProgress();
-        loadCrmContacts();
-        loadCampaignsList();
+      if (page === 'crm') {
+        if (typeof loadCrm === 'function') loadCrm();
+        if (typeof loadCampaignsList === 'function') loadCampaignsList();
       }
       // Load Email data
       if (page === 'email-builder' && typeof loadEmailCampaigns === 'function') {
