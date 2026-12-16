@@ -2877,6 +2877,7 @@
           <div class="page-header">
             <div><h1>Email Builder</h1><p>Create & send campaigns to coaches</p></div>
             <div style="display:flex; gap:10px;">
+              <button class="btn btn-secondary" onclick="ebShowCalendar()" style="padding:12px 20px; font-size:15px;">📅 Calendar</button>
               <button class="btn btn-secondary" onclick="ebShowTemplatePicker()" style="padding:12px 20px; font-size:15px;">📋 Start from Template</button>
               <button class="btn btn-primary" onclick="ebNewCampaign()" style="padding:12px 24px; font-size:15px;">+ New Campaign</button>
             </div>
@@ -2897,6 +2898,19 @@
           </div>
         </div>
 
+        <!-- CALENDAR VIEW -->
+        <div id="ebCalendarView" style="display:none;">
+          <div class="page-header">
+            <div><h1>Marketing Calendar</h1><p>Scheduled & sent campaigns at a glance</p></div>
+            <div style="display:flex; gap:10px;">
+              <button class="btn btn-secondary" id="ebCalMonthBtn" onclick="ebSetCalView('month')" style="padding:10px 18px;">Month</button>
+              <button class="btn btn-secondary" id="ebCalYearBtn" onclick="ebSetCalView('year')" style="padding:10px 18px;">Year</button>
+              <button class="btn btn-primary" onclick="ebCalBack()" style="padding:10px 18px;">← Campaigns</button>
+            </div>
+          </div>
+          <div class="card" style="padding:18px;"><div id="ebCalendarBody"></div></div>
+        </div>
+
         <!-- EDITOR VIEW -->
         <div id="ebEditorView" style="display:none;">
           <!-- Editor top bar -->
@@ -2906,6 +2920,7 @@
             <button class="btn btn-secondary btn-sm" onclick="ebPreviewFull()" style="font-size:14px; padding:10px 18px;">👁 Preview</button>
             <button class="btn btn-blue btn-sm" onclick="ebSaveDraft()" style="font-size:14px; padding:10px 20px;">💾 Save Draft</button>
             <button class="btn btn-secondary btn-sm" onclick="ebSaveAsTemplate()" style="font-size:14px; padding:10px 18px;">📋 Save as Template</button>
+            <button class="btn btn-secondary btn-sm" onclick="ebSchedule()" style="font-size:14px; padding:10px 18px;">📅 Schedule</button>
             <button class="btn btn-sm" id="ebSendBtn" onclick="ebSendCampaign()" style="font-size:14px; padding:10px 20px; background:#cc0000; color:#fff; border:none; border-radius:8px; opacity:0.5; cursor:not-allowed;" disabled>🔒 Send</button>
           </div>
 
@@ -6679,47 +6694,155 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
       } catch { countEl.textContent = '—'; }
     }
 
-    // ─── Save draft ───
-    async function ebSaveDraft() {
-      const name = document.getElementById('ebCampaignName')?.value?.trim();
-      const subject = document.getElementById('ebSubject')?.value?.trim();
-      if (!name) { showToast('❌ Enter a campaign name'); return; }
-      if (!subject) { showToast('❌ Enter a subject line'); return; }
-      if (ebBlocks.length === 0) { showToast('❌ Add at least one content block'); return; }
-
-      const htmlContent = ebBuildHtml();
+    // ─── Save draft / schedule (shared payload + persist) ───
+    function ebCampaignPayload(extra) {
       const individual = ebAudienceModeIsIndividual();
-      const filter = {
-        mode: individual ? 'individual' : 'segment',
-        state: document.getElementById('ebFilterState')?.value || null,
-        age_group: document.getElementById('ebFilterAge')?.value || null,
-        team_class: document.getElementById('ebFilterClass')?.value || null,
-        gc_status: document.getElementById('ebFilterGc')?.value || null,
-        individual_emails: individual ? ebParseEmails(document.getElementById('ebIndividualEmails')?.value) : []
-      };
-      const campaign = {
-        name, subject, html_content: htmlContent,
-        plain_text: ebBlocks.filter(b=>b.type==='text').map(b=>b.content).join('\n\n'),
-        target_filter: filter, status: 'draft',
-        recipient_count: parseInt(document.getElementById('ebRecipientCount')?.textContent?.replace(/,/g,'')) || 0,
-        blocks_json: JSON.stringify(ebBlocks)
-      };
-
-      try {
-        let resp;
-        if (ebCurrentCampaignId) {
-          resp = await fetch(API_BASE + '/api/email/campaigns/' + ebCurrentCampaignId, {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(campaign)
-          });
-        } else {
-          resp = await fetch(API_BASE + '/api/email/campaigns', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(campaign)
-          });
+      return Object.assign({
+        name: (document.getElementById('ebCampaignName')?.value || '').trim(),
+        subject: (document.getElementById('ebSubject')?.value || '').trim(),
+        html_content: ebBuildHtml(),
+        plain_text: ebBlocks.filter(b => b.type === 'text').map(b => b.content).join('\n\n'),
+        blocks_json: JSON.stringify(ebBlocks),
+        recipient_count: parseInt((document.getElementById('ebRecipientCount')?.textContent || '').replace(/,/g, '')) || 0,
+        target_filter: {
+          mode: individual ? 'individual' : 'segment',
+          state: document.getElementById('ebFilterState')?.value || null,
+          age_group: document.getElementById('ebFilterAge')?.value || null,
+          team_class: document.getElementById('ebFilterClass')?.value || null,
+          gc_status: document.getElementById('ebFilterGc')?.value || null,
+          individual_emails: individual ? ebParseEmails(document.getElementById('ebIndividualEmails')?.value) : []
         }
-        const data = await resp.json();
-        ebCurrentCampaignId = data.id;
-        showToast('✅ Campaign saved!');
-      } catch (err) { showToast('❌ Error saving: ' + err.message); }
+      }, extra || {});
+    }
+    async function ebPersistCampaign(payload) {
+      const url = ebCurrentCampaignId ? API_BASE + '/api/email/campaigns/' + ebCurrentCampaignId : API_BASE + '/api/email/campaigns';
+      const resp = await fetch(url, {
+        method: ebCurrentCampaignId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || ('HTTP ' + resp.status)); }
+      const data = await resp.json();
+      if (data && data.id) ebCurrentCampaignId = data.id;
+      return data;
+    }
+    function ebValidateCampaign() {
+      if (!(document.getElementById('ebCampaignName')?.value || '').trim()) { showToast('❌ Enter a campaign name'); return false; }
+      if (!(document.getElementById('ebSubject')?.value || '').trim()) { showToast('❌ Enter a subject line'); return false; }
+      if (ebBlocks.length === 0) { showToast('❌ Add at least one content block'); return false; }
+      return true;
+    }
+    async function ebSaveDraft() {
+      if (!ebValidateCampaign()) return;
+      try { await ebPersistCampaign(ebCampaignPayload({ status: 'draft' })); showToast('✅ Campaign saved!'); }
+      catch (err) { showToast('❌ Error saving: ' + err.message); }
+    }
+
+    // ─── Schedule send ───
+    function ebSchedule() {
+      if (!ebValidateCampaign()) return;
+      document.getElementById('ebSchedOverlay')?.remove();
+      const d = new Date(Date.now() + 86400000); d.setHours(9, 0, 0, 0);
+      const pad = n => String(n).padStart(2, '0');
+      const def = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+      const ov = document.createElement('div');
+      ov.id = 'ebSchedOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,15,30,.72);z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px;';
+      ov.innerHTML = '<div style="background:#101a33;border:1px solid var(--border);border-radius:14px;max-width:420px;width:100%;padding:22px;">'
+        + '<h3 style="margin:0 0 6px;">📅 Schedule Send</h3>'
+        + '<p style="color:var(--text-muted);font-size:13px;margin:0 0 14px;">Pick when this email goes out. It sends automatically at that time once sending is turned on.</p>'
+        + '<input type="datetime-local" id="ebSchedInput" value="' + def + '" style="width:100%;padding:10px;background:var(--navy);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);font-size:14px;margin-bottom:16px;">'
+        + '<div style="display:flex;gap:10px;justify-content:flex-end;">'
+        + '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'ebSchedOverlay\').remove()">Cancel</button>'
+        + '<button class="btn btn-primary btn-sm" onclick="ebConfirmSchedule()">Schedule →</button>'
+        + '</div></div>';
+      document.body.appendChild(ov);
+      ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+    }
+    async function ebConfirmSchedule() {
+      const val = document.getElementById('ebSchedInput')?.value;
+      if (!val) { showToast('❌ Pick a date & time'); return; }
+      const when = new Date(val);
+      if (isNaN(when.getTime()) || when.getTime() < Date.now()) { showToast('❌ Choose a time in the future'); return; }
+      try {
+        await ebPersistCampaign(ebCampaignPayload({ status: 'scheduled', scheduled_at: when.toISOString() }));
+        document.getElementById('ebSchedOverlay')?.remove();
+        showToast('📅 Scheduled for ' + when.toLocaleString());
+      } catch (err) {
+        showToast(/scheduled_at/.test(err.message) ? '❌ Run the scheduled_at migration in Supabase first.' : ('❌ Error: ' + err.message));
+      }
+    }
+
+    // ─── Marketing calendar (month + year) ───
+    let ebCalDate = new Date();
+    let ebCalView = 'month';
+    let ebCalCampaigns = [];
+    function ebCampaignDate(c) { return c.scheduled_at || c.sent_at || c.created_at; }
+    function ebCalColor(c) { return c.status === 'sent' ? '#2ecc71' : c.status === 'scheduled' ? '#f59e0b' : '#6b7fd7'; }
+    async function ebShowCalendar() {
+      document.getElementById('ebListView').style.display = 'none';
+      document.getElementById('ebEditorView').style.display = 'none';
+      document.getElementById('ebCalendarView').style.display = 'block';
+      try { const r = await fetch(API_BASE + '/api/email/campaigns'); ebCalCampaigns = (await r.json() || []).filter(c => c.status !== 'template'); }
+      catch { ebCalCampaigns = []; }
+      ebRenderCalendar();
+    }
+    function ebCalBack() {
+      document.getElementById('ebCalendarView').style.display = 'none';
+      document.getElementById('ebListView').style.display = 'block';
+    }
+    function ebCalOpen(id) { document.getElementById('ebCalendarView').style.display = 'none'; ebLoadCampaign(id); }
+    function ebSetCalView(v) { ebCalView = v; ebRenderCalendar(); }
+    function ebCalShift(delta) {
+      if (ebCalView === 'year') ebCalDate.setFullYear(ebCalDate.getFullYear() + delta);
+      else ebCalDate.setMonth(ebCalDate.getMonth() + delta);
+      ebRenderCalendar();
+    }
+    function ebCalToday() { ebCalDate = new Date(); ebRenderCalendar(); }
+    function ebRenderCalendar() {
+      const host = document.getElementById('ebCalendarBody'); if (!host) return;
+      document.getElementById('ebCalMonthBtn').className = 'btn btn-sm ' + (ebCalView === 'month' ? 'btn-primary' : 'btn-secondary');
+      document.getElementById('ebCalYearBtn').className = 'btn btn-sm ' + (ebCalView === 'year' ? 'btn-primary' : 'btn-secondary');
+      const y = ebCalDate.getFullYear();
+      const nav = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">'
+        + '<h2 style="margin:0;">' + (ebCalView === 'year' ? y : (ebCalDate.toLocaleString('default', { month: 'long' }) + ' ' + y)) + '</h2>'
+        + '<div style="display:flex;gap:8px;"><button class="btn btn-secondary btn-sm" onclick="ebCalShift(-1)">←</button>'
+        + '<button class="btn btn-secondary btn-sm" onclick="ebCalToday()">Today</button>'
+        + '<button class="btn btn-secondary btn-sm" onclick="ebCalShift(1)">→</button></div></div>';
+      if (ebCalView === 'year') {
+        const counts = {};
+        for (const c of ebCalCampaigns) { const d = ebCampaignDate(c); if (!d) continue; const dt = new Date(d); if (dt.getFullYear() === y) counts[dt.getMonth()] = (counts[dt.getMonth()] || 0) + 1; }
+        let cells = '';
+        for (let mo = 0; mo < 12; mo++) {
+          const nm = new Date(y, mo, 1).toLocaleString('default', { month: 'short' });
+          cells += '<div onclick="ebCalDate=new Date(' + y + ',' + mo + ',1);ebSetCalView(\'month\')" style="border:1px solid var(--border);border-radius:10px;padding:16px;cursor:pointer;text-align:center;background:var(--navy);">'
+            + '<div style="font-weight:700;">' + nm + '</div>'
+            + '<div style="font-size:26px;font-weight:800;color:' + (counts[mo] ? 'var(--blue-bright)' : 'var(--text-muted)') + ';margin-top:6px;">' + (counts[mo] || 0) + '</div>'
+            + '<div style="font-size:11px;color:var(--text-muted);">campaign' + (counts[mo] === 1 ? '' : 's') + '</div></div>';
+        }
+        host.innerHTML = nav + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;">' + cells + '</div>';
+        return;
+      }
+      const m = ebCalDate.getMonth();
+      const startDow = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const byDay = {};
+      for (const c of ebCalCampaigns) { const d = ebCampaignDate(c); if (!d) continue; const dt = new Date(d); if (dt.getFullYear() === y && dt.getMonth() === m) (byDay[dt.getDate()] = byDay[dt.getDate()] || []).push(c); }
+      const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const header = dow.map(d => '<div style="padding:6px;text-align:center;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">' + d + '</div>').join('');
+      let cells = '';
+      for (let i = 0; i < startDow; i++) cells += '<div></div>';
+      const today = new Date();
+      for (let day = 1; day <= daysInMonth; day++) {
+        const isToday = today.getFullYear() === y && today.getMonth() === m && today.getDate() === day;
+        const items = (byDay[day] || []).map(c => {
+          const col = ebCalColor(c);
+          return '<div onclick="ebCalOpen(\'' + c.id + '\')" title="' + esc(c.subject || '') + '" style="background:' + col + '22;border-left:3px solid ' + col + ';font-size:11px;padding:2px 5px;border-radius:4px;margin-top:3px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(c.name || 'Untitled') + '</div>';
+        }).join('');
+        cells += '<div style="min-height:92px;border:1px solid var(--border);border-radius:8px;padding:5px;' + (isToday ? 'outline:2px solid var(--blue-bright);outline-offset:-1px;' : '') + '">'
+          + '<div style="font-size:12px;font-weight:700;color:' + (isToday ? 'var(--blue-bright)' : 'var(--text-muted)') + ';">' + day + '</div>' + items + '</div>';
+      }
+      host.innerHTML = nav + '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;">' + header + cells + '</div>'
+        + '<div style="margin-top:14px;font-size:12px;color:var(--text-muted);"><span style="color:#f59e0b;">●</span> Scheduled &nbsp;&nbsp; <span style="color:#2ecc71;">●</span> Sent &nbsp;&nbsp; <span style="color:#6b7fd7;">●</span> Draft</div>';
     }
 
     function ebSendCampaign() {
