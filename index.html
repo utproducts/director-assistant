@@ -2876,7 +2876,10 @@
         <div id="ebListView">
           <div class="page-header">
             <div><h1>Email Builder</h1><p>Create & send campaigns to coaches</p></div>
-            <button class="btn btn-primary" onclick="ebNewCampaign()" style="padding:12px 24px; font-size:15px;">+ New Campaign</button>
+            <div style="display:flex; gap:10px;">
+              <button class="btn btn-secondary" onclick="ebShowTemplatePicker()" style="padding:12px 20px; font-size:15px;">📋 Start from Template</button>
+              <button class="btn btn-primary" onclick="ebNewCampaign()" style="padding:12px 24px; font-size:15px;">+ New Campaign</button>
+            </div>
           </div>
           <!-- Stats -->
           <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:24px;">
@@ -2902,6 +2905,7 @@
             <input type="text" id="ebCampaignName" placeholder="Campaign name..." style="flex:1; min-width:200px; padding:10px 16px; background:var(--navy); border:2px solid var(--border); border-radius:8px; color:var(--text-primary); font-family:'DM Sans',sans-serif; font-size:15px; font-weight:600;">
             <button class="btn btn-secondary btn-sm" onclick="ebPreviewFull()" style="font-size:14px; padding:10px 18px;">👁 Preview</button>
             <button class="btn btn-blue btn-sm" onclick="ebSaveDraft()" style="font-size:14px; padding:10px 20px;">💾 Save Draft</button>
+            <button class="btn btn-secondary btn-sm" onclick="ebSaveAsTemplate()" style="font-size:14px; padding:10px 18px;">📋 Save as Template</button>
             <button class="btn btn-sm" id="ebSendBtn" onclick="ebSendCampaign()" style="font-size:14px; padding:10px 20px; background:#cc0000; color:#fff; border:none; border-radius:8px; opacity:0.5; cursor:not-allowed;" disabled>🔒 Send</button>
           </div>
 
@@ -6665,11 +6669,88 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
       showToast('🔒 Connect SendGrid to enable sending. Save your draft and set up the provider.');
     }
 
+    // ─── Template Library (templates stored as campaigns with status 'template') ───
+    async function ebSaveAsTemplate() {
+      if (ebBlocks.length === 0) { showToast('❌ Add at least one content block first'); return; }
+      const defName = (document.getElementById('ebCampaignName')?.value || '').trim();
+      const name = prompt('Save as template — give it a reusable name (e.g. "Event Reminder", "Thank You / Recap"):', defName);
+      if (name === null) return;
+      if (!name.trim()) { showToast('❌ Template needs a name'); return; }
+      const tpl = {
+        name: name.trim(),
+        subject: (document.getElementById('ebSubject')?.value || '').trim(),
+        html_content: ebBuildHtml(),
+        plain_text: ebBlocks.filter(b => b.type === 'text').map(b => b.content).join('\n\n'),
+        blocks_json: JSON.stringify(ebBlocks),
+        status: 'template',
+        target_filter: null,
+        recipient_count: 0
+      };
+      try {
+        const resp = await fetch(API_BASE + '/api/email/campaigns', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tpl)
+        });
+        if (!resp.ok) throw new Error('save failed');
+        showToast('✅ Saved to your Template Library');
+      } catch (err) { showToast('❌ Error saving template: ' + err.message); }
+    }
+
+    async function ebShowTemplatePicker() {
+      let templates = [];
+      try {
+        const resp = await fetch(API_BASE + '/api/email/campaigns');
+        const all = await resp.json();
+        templates = (all || []).filter(c => c.status === 'template');
+      } catch (err) { showToast('❌ Could not load templates'); return; }
+
+      document.getElementById('ebTplOverlay')?.remove();
+      const ov = document.createElement('div');
+      ov.id = 'ebTplOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,15,30,.75);z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px;';
+      const cards = templates.length === 0
+        ? '<div style="padding:40px;text-align:center;color:var(--text-muted);">No templates yet. Build an email, then click <strong>📋 Save as Template</strong> to add it here for reuse year over year.</div>'
+        : '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;">' + templates.map(t =>
+            '<div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:var(--navy);">'
+            + '<div style="font-weight:700;margin-bottom:4px;">' + esc(t.name || 'Untitled') + '</div>'
+            + '<div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(t.subject || '—') + '</div>'
+            + '<button class="btn btn-primary btn-sm" style="width:100%;" onclick="ebUseTemplate(\'' + t.id + '\')">Use this template →</button>'
+            + '</div>').join('') + '</div>';
+      ov.innerHTML =
+        '<div style="background:#101a33;border:1px solid var(--border);border-radius:14px;max-width:760px;width:100%;max-height:80vh;overflow:auto;padding:22px;">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;"><h3 style="margin:0;">📋 Template Library</h3>'
+        + '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'ebTplOverlay\').remove()">✕ Close</button></div>'
+        + cards + '</div>';
+      document.body.appendChild(ov);
+      ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+    }
+
+    async function ebUseTemplate(id) {
+      try {
+        const resp = await fetch(API_BASE + '/api/email/campaigns');
+        const all = await resp.json();
+        const t = (all || []).find(x => x.id === id);
+        if (!t) { showToast('❌ Template not found'); return; }
+        // Start a NEW campaign pre-filled from the template (never edits the template itself)
+        ebCurrentCampaignId = null;
+        try { ebBlocks = t.blocks_json ? JSON.parse(t.blocks_json) : []; } catch { ebBlocks = []; }
+        document.getElementById('ebTplOverlay')?.remove();
+        document.getElementById('ebCampaignName').value = '';
+        document.getElementById('ebSubject').value = t.subject || '';
+        ['ebFilterState','ebFilterAge','ebFilterGc'].forEach(fid => { const el = document.getElementById(fid); if (el) el.value = ''; });
+        document.getElementById('ebListView').style.display = 'none';
+        document.getElementById('ebEditorView').style.display = 'block';
+        ebRenderCanvas();
+        if (typeof ebUpdateRecipientCount === 'function') ebUpdateRecipientCount();
+        showToast('✅ Started from template — rename it, then save or send');
+      } catch (err) { showToast('❌ Error loading template'); }
+    }
+
     // ─── Load campaign list ───
     async function loadEmailCampaigns() {
       try {
         const resp = await fetch(API_BASE + '/api/email/campaigns');
-        const campaigns = await resp.json();
+        let campaigns = await resp.json();
+        campaigns = (campaigns || []).filter(c => c.status !== 'template');  // templates live in the Template Library, not the campaign list
         const el = document.getElementById('ebCampaignListBody');
         if (!campaigns || campaigns.length === 0) {
           el.innerHTML = '<div style="padding:30px; text-align:center; color:var(--text-muted);">No campaigns yet. Click <strong>+ New Campaign</strong> to get started.</div>';
