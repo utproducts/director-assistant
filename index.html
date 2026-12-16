@@ -2917,39 +2917,19 @@
 
                 <!-- SEGMENT mode -->
                 <div id="ebAudSegment">
+                  <div style="font-size:11px; color:var(--text-muted); margin-bottom:10px; line-height:1.4;">Targets your event contacts (same source as CRM).</div>
                   <div style="margin-bottom:8px;">
                     <label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:3px;">State</label>
                     <select id="ebFilterState" onchange="ebUpdateRecipientCount()" style="width:100%; padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">
                       <option value="">All States</option>
-                      <option value="FL">Florida</option><option value="GA">Georgia</option><option value="AL">Alabama</option>
-                      <option value="LA">Louisiana</option><option value="MS">Mississippi</option>
-                      <option value="NC">North Carolina</option><option value="SC">South Carolina</option>
-                      <option value="TX">Texas</option><option value="CA">California</option>
-                      <option value="OH">Ohio</option><option value="IN">Indiana</option>
-                      <option value="MO">Missouri</option><option value="VA">Virginia</option>
-                    </select>
-                  </div>
-                  <div style="margin-bottom:8px;">
-                    <label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:3px;">Age Group</label>
-                    <select id="ebFilterAge" onchange="ebUpdateRecipientCount()" style="width:100%; padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">
-                      <option value="">All Ages</option>
-                      <option>7U</option><option>8U</option><option>9U</option><option>10U</option>
-                      <option>11U</option><option>12U</option><option>13U</option><option>14U</option>
-                      <option>15U</option><option>16U</option><option>17U</option><option>18U</option>
-                    </select>
-                  </div>
-                  <div style="margin-bottom:8px;">
-                    <label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:3px;">Class</label>
-                    <select id="ebFilterClass" onchange="ebUpdateRecipientCount()" style="width:100%; padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">
-                      <option value="">All Classes</option>
-                      <option>Major</option><option>AAA</option><option>AA</option><option>A</option><option>Open</option>
                     </select>
                   </div>
                   <div style="margin-bottom:12px;">
-                    <label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:3px;">GC Status</label>
-                    <select id="ebFilterGc" onchange="ebUpdateRecipientCount()" style="width:100%; padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">
-                      <option value="">All</option><option value="unknown">No GC Yet</option>
-                      <option value="submitted">GC Submitted</option><option value="no_gc">No GC Used</option>
+                    <label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:3px;">Sport</label>
+                    <select id="ebFilterSport" onchange="ebUpdateRecipientCount()" style="width:100%; padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">
+                      <option value="">All Sports</option>
+                      <option value="baseball">⚾ Baseball</option>
+                      <option value="fastpitch">🥎 Fastpitch</option>
                     </select>
                   </div>
                 </div>
@@ -5564,33 +5544,39 @@ function showPlayerHistory(id) {
 }
     const API_BASE = 'https://unrivaled-connect-backend.onrender.com';
 
+    // ===== Shared source of truth: contacts derived from imported events =====
+    // Returns { contacts:[{name,email,phone,events:[],states:Set,sports:Set}], eventCount }
+    async function getEventContacts() {
+      const q = (typeof scopeQuery === 'function') ? scopeQuery(sb.from('ec_events').select('*')) : sb.from('ec_events').select('*');
+      let { data: evts } = await q;
+      evts = evts || [];
+      const map = new Map();
+      evts.forEach(e => {
+        const name = (e.director_name || '').trim();
+        const email = (e.director_email || '').trim().toLowerCase();
+        const phone = (e.director_phone || '').trim();
+        if (!name && !email) return;
+        const key = email || name.toLowerCase();
+        if (!map.has(key)) map.set(key, { name: name || email, email: e.director_email || '', phone, events: [], states: new Set(), sports: new Set() });
+        const c = map.get(key);
+        if (!c.name && name) c.name = name;
+        if (!c.email && e.director_email) c.email = e.director_email;
+        if (!c.phone && phone) c.phone = phone;
+        c.events.push(e.name || e.event_name || 'Event');
+        const st = (typeof eventState === 'function') ? eventState(e) : '';
+        if (st) c.states.add(st);
+        c.sports.add((typeof eventSport === 'function') ? eventSport(e) : 'baseball');
+      });
+      const contacts = [...map.values()].sort((a, b) => b.events.length - a.events.length);
+      return { contacts, eventCount: evts.length };
+    }
+
     // ===== CRM: director & event contacts, derived from imported events =====
     async function loadCrm() {
       const body = document.getElementById('crmTableBody');
       try {
-        const q = (typeof scopeQuery === 'function') ? scopeQuery(sb.from('ec_events').select('*')) : sb.from('ec_events').select('*');
-        let { data: evts } = await q;
-        evts = evts || [];
-
-        // Build unique contacts keyed by email (fallback to name)
-        const map = new Map();
-        evts.forEach(e => {
-          const name = (e.director_name || '').trim();
-          const email = (e.director_email || '').trim().toLowerCase();
-          const phone = (e.director_phone || '').trim();
-          if (!name && !email) return;
-          const key = email || name.toLowerCase();
-          if (!map.has(key)) map.set(key, { name: name || email, email: e.director_email || '', phone, events: [], states: new Set(), sports: new Set() });
-          const c = map.get(key);
-          if (!c.name && name) c.name = name;
-          if (!c.email && e.director_email) c.email = e.director_email;
-          if (!c.phone && phone) c.phone = phone;
-          c.events.push(e.name || e.event_name || 'Event');
-          const st = (typeof eventState === 'function') ? eventState(e) : '';
-          if (st) c.states.add(st);
-          c.sports.add((typeof eventSport === 'function') ? eventSport(e) : 'baseball');
-        });
-        let contacts = [...map.values()].sort((a, b) => b.events.length - a.events.length);
+        const { contacts, eventCount } = await getEventContacts();
+        const evts = { length: eventCount };
 
         // Populate the State filter from the data (preserve selection)
         const stateSel = document.getElementById('crmFilterState');
@@ -6505,14 +6491,12 @@ async function saveCrmGcLink(contactId) {
       ebSelectedBlockId = null;
       document.getElementById('ebCampaignName').value = '';
       document.getElementById('ebSubject').value = '';
-      document.getElementById('ebFilterState').value = '';
-      document.getElementById('ebFilterAge').value = '';
-      document.getElementById('ebFilterGc').value = '';
+      ['ebFilterState','ebFilterSport','ebIndividualEmails'].forEach(fid => { const el = document.getElementById(fid); if (el) el.value = ''; });
       document.getElementById('ebRecipientCount').textContent = '—';
       document.getElementById('ebListView').style.display = 'none';
       document.getElementById('ebEditorView').style.display = 'block';
       ebRenderCanvas();
-      ebUpdateRecipientCount();
+      ebPopulateAudienceStates().then(ebUpdateRecipientCount);
     }
 
     function ebBackToList() {
@@ -6855,6 +6839,19 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
       ebUpdateRecipientCount();
     }
 
+    // Populate the email State dropdown from the event-contact source (once per editor open)
+    async function ebPopulateAudienceStates() {
+      const sel = document.getElementById('ebFilterState');
+      if (!sel) return;
+      try {
+        const { contacts } = await getEventContacts();
+        const cur = sel.value;
+        const states = [...new Set(contacts.flatMap(c => [...c.states]))].sort();
+        sel.innerHTML = '<option value="">All States</option>' + states.map(s => `<option value="${s}">${s}</option>`).join('');
+        if (states.includes(cur)) sel.value = cur;
+      } catch (e) {}
+    }
+
     async function ebUpdateRecipientCount() {
       const countEl = document.getElementById('ebRecipientCount');
       if (!countEl) return;
@@ -6864,18 +6861,13 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
         return;
       }
       const state = document.getElementById('ebFilterState')?.value || '';
-      const age = document.getElementById('ebFilterAge')?.value || '';
-      const cls = document.getElementById('ebFilterClass')?.value || '';
-      const gc = document.getElementById('ebFilterGc')?.value || '';
+      const sport = document.getElementById('ebFilterSport')?.value || '';
       try {
-        let query = sb.from('crm_contacts').select('*', { count: 'exact', head: true })
-          .eq('is_active', true).not('email', 'is', null).neq('email', '');
-        if (state) query = query.eq('team_state', state);
-        if (age) query = query.eq('age_group', age);
-        if (cls) query = query.eq('team_class', cls);
-        if (gc) query = query.eq('gc_status', gc);
-        const { count } = await query;
-        countEl.textContent = (count || 0).toLocaleString();
+        const { contacts } = await getEventContacts();
+        let rows = contacts.filter(c => c.email);
+        if (state) rows = rows.filter(c => c.states.has(state));
+        if (sport) rows = rows.filter(c => c.sports.has(sport));
+        countEl.textContent = rows.length.toLocaleString();
       } catch { countEl.textContent = '—'; }
     }
 
@@ -6891,10 +6883,9 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
         recipient_count: parseInt((document.getElementById('ebRecipientCount')?.textContent || '').replace(/,/g, '')) || 0,
         target_filter: {
           mode: individual ? 'individual' : 'segment',
+          source: 'event_contacts',
           state: document.getElementById('ebFilterState')?.value || null,
-          age_group: document.getElementById('ebFilterAge')?.value || null,
-          team_class: document.getElementById('ebFilterClass')?.value || null,
-          gc_status: document.getElementById('ebFilterGc')?.value || null,
+          sport: document.getElementById('ebFilterSport')?.value || null,
           individual_emails: individual ? ebParseEmails(document.getElementById('ebIndividualEmails')?.value) : []
         }
       }, extra || {});
@@ -7101,7 +7092,8 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
         document.getElementById('ebTplOverlay')?.remove();
         document.getElementById('ebCampaignName').value = '';
         document.getElementById('ebSubject').value = t.subject || '';
-        ['ebFilterState','ebFilterAge','ebFilterClass','ebFilterGc','ebIndividualEmails'].forEach(fid => { const el = document.getElementById(fid); if (el) el.value = ''; });
+        ['ebFilterState','ebFilterSport','ebIndividualEmails'].forEach(fid => { const el = document.getElementById(fid); if (el) el.value = ''; });
+        if (typeof ebPopulateAudienceStates === 'function') ebPopulateAudienceStates();
         if (typeof ebSetAudienceMode === 'function') ebSetAudienceMode('segment');
         document.getElementById('ebListView').style.display = 'none';
         document.getElementById('ebEditorView').style.display = 'block';
@@ -7171,10 +7163,9 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
         document.getElementById('ebSubject').value = c.subject || '';
         if (c.target_filter) {
           const tf = c.target_filter;
-          document.getElementById('ebFilterState').value = tf.state || '';
-          document.getElementById('ebFilterAge').value = tf.age_group || '';
-          const fc = document.getElementById('ebFilterClass'); if (fc) fc.value = tf.team_class || '';
-          document.getElementById('ebFilterGc').value = tf.gc_status || '';
+          await ebPopulateAudienceStates();
+          const fs = document.getElementById('ebFilterState'); if (fs) fs.value = tf.state || '';
+          const fsp = document.getElementById('ebFilterSport'); if (fsp) fsp.value = tf.sport || '';
           const indEl = document.getElementById('ebIndividualEmails');
           if (indEl) indEl.value = (tf.individual_emails || []).join(', ');
           ebSetAudienceMode(tf.mode === 'individual' ? 'individual' : 'segment');
