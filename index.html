@@ -1523,6 +1523,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
           Email
         </div>
+        <div class="nav-item" onclick="switchPage('social', this)" data-role="admin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          Social
+        </div>
         <div class="nav-item" onclick="switchPage('sms-log', this)" data-role="admin">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
           SMS
@@ -2193,7 +2197,7 @@
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; flex-wrap:wrap; gap:12px;">
           <div>
             <h2 style="font-size:24px; font-weight:700;">Event Central</h2>
-            <p style="color:var(--text-secondary); font-size:14px; margin-top:4px;">Manage tournaments — live stats, rosters, invoicing</p>
+            <p style="color:var(--text-secondary); font-size:14px; margin-top:4px;">Manage your Florida tournaments & teams</p>
           </div>
           <div style="display:flex; gap:10px;">
             <button class="btn btn-secondary" id="ecImportBtn" onclick="importFlEvents()" title="Pull Florida events for your directors from flbaseball.usssa.com">⬇️ Import FL Events</button>
@@ -2211,16 +2215,16 @@
             <div id="ecTotalEvents" style="font-size:28px; font-weight:700;">0</div>
           </div>
           <div class="card" style="padding:20px;">
-            <div style="font-size:12px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">Total Games</div>
-            <div id="ecTotalGames" style="font-size:28px; font-weight:700;">0</div>
+            <div style="font-size:12px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">Upcoming</div>
+            <div id="ecUpcoming" style="font-size:28px; font-weight:700; color:var(--blue-bright);">0</div>
           </div>
           <div class="card" style="padding:20px;">
-            <div style="font-size:12px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">Revenue</div>
-            <div id="ecTotalRevenue" style="font-size:28px; font-weight:700; color:var(--success);">$0</div>
+            <div style="font-size:12px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">Teams</div>
+            <div id="ecTotalTeams" style="font-size:28px; font-weight:700;">0</div>
           </div>
           <div class="card" style="padding:20px;">
-            <div style="font-size:12px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">Outstanding</div>
-            <div id="ecOutstanding" style="font-size:28px; font-weight:700; color:var(--warning);">$0</div>
+            <div style="font-size:12px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">States</div>
+            <div id="ecTotalStates" style="font-size:28px; font-weight:700;">0</div>
           </div>
         </div>
 
@@ -3211,6 +3215,124 @@ This is a one-time submission — your link will be used for all events this sea
                 🔒 Connect Email Provider to Send
               </button>
               <div style="font-size:13px; color:var(--text-muted); margin-top:8px;">After Friday's meeting, we'll connect <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e49790859097a49197979785ca878b89">[email&#160;protected]</a> and enable sending</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== SOCIAL MEDIA STUDIO ===== -->
+      <div class="page-section" id="page-social">
+        <!-- LIST VIEW -->
+        <div id="smListView">
+          <div class="page-header">
+            <div><h1>Social Studio</h1><p>Plan, generate & schedule posts across your channels</p></div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button class="btn btn-secondary" onclick="smShowCalendar()" style="padding:12px 20px; font-size:15px;">📅 Calendar</button>
+              <button class="btn btn-secondary" onclick="smShowTemplates()" style="padding:12px 20px; font-size:15px;">✨ Templates</button>
+              <button class="btn btn-primary" onclick="smNewPost()" style="padding:12px 24px; font-size:15px;">+ New Post</button>
+            </div>
+          </div>
+          <!-- Stats -->
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:24px;">
+            <div class="card" style="padding:16px; text-align:center;"><div style="font-size:26px; font-weight:700;" id="smStatTotal">—</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Total Posts</div></div>
+            <div class="card" style="padding:16px; text-align:center;"><div style="font-size:26px; font-weight:700; color:#f59e0b;" id="smStatScheduled">—</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Scheduled</div></div>
+            <div class="card" style="padding:16px; text-align:center;"><div style="font-size:26px; font-weight:700; color:#2ecc71;" id="smStatPosted">—</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Posted</div></div>
+            <div class="card" style="padding:16px; text-align:center;"><div style="font-size:26px; font-weight:700; color:#8892a4;" id="smStatDraft">—</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Drafts</div></div>
+          </div>
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header"><h3>Saved Posts</h3></div>
+            <div class="card-body" id="smPostListBody" style="padding:0;">
+              <div style="padding:40px; text-align:center; color:var(--text-muted);">No posts yet. Click <strong>+ New Post</strong> to start.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CALENDAR VIEW -->
+        <div id="smCalendarView" style="display:none;">
+          <div class="page-header">
+            <div><h1>Content Calendar</h1><p>Scheduled & posted content at a glance</p></div>
+            <div style="display:flex; gap:10px;">
+              <button class="btn btn-secondary" id="smCalMonthBtn" onclick="smSetCalView('month')" style="padding:10px 18px;">Month</button>
+              <button class="btn btn-secondary" id="smCalYearBtn" onclick="smSetCalView('year')" style="padding:10px 18px;">Year</button>
+              <button class="btn btn-primary" onclick="smCalBack()" style="padding:10px 18px;">← Posts</button>
+            </div>
+          </div>
+          <div class="card" style="padding:18px;"><div id="smCalendarBody"></div></div>
+        </div>
+
+        <!-- EDITOR VIEW -->
+        <div id="smEditorView" style="display:none;">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="smBackToList()" style="font-size:14px; padding:10px 18px;">← Back</button>
+            <input type="text" id="smTitle" placeholder="Post title (internal)..." style="flex:1; min-width:200px; padding:10px 16px; background:var(--navy); border:2px solid var(--border); border-radius:8px; color:var(--text-primary); font-family:'DM Sans',sans-serif; font-size:15px; font-weight:600;">
+            <button class="btn btn-blue btn-sm" onclick="smSaveDraft()" style="font-size:14px; padding:10px 20px;">💾 Save Draft</button>
+            <button class="btn btn-secondary btn-sm" onclick="smSchedule()" style="font-size:14px; padding:10px 18px;">📅 Schedule</button>
+            <button class="btn btn-sm" id="smPublishBtn" onclick="smPublish()" style="font-size:14px; padding:10px 20px; background:#444; color:#fff; border:none; border-radius:8px; opacity:0.6; cursor:not-allowed;" disabled title="Connect a social account to enable publishing">🔒 Publish</button>
+          </div>
+
+          <div style="display:grid; grid-template-columns:300px 1fr 320px; gap:16px;">
+            <!-- LEFT: settings -->
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="card" style="padding:16px;">
+                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:10px;">Platforms</label>
+                <div id="smPlatforms" style="display:flex; flex-direction:column; gap:8px;">
+                  <label style="display:flex; align-items:center; gap:8px; font-size:14px; cursor:pointer;"><input type="checkbox" class="sm-plat" value="facebook" onchange="smRenderPreview()"> 📘 Facebook</label>
+                  <label style="display:flex; align-items:center; gap:8px; font-size:14px; cursor:pointer;"><input type="checkbox" class="sm-plat" value="instagram" onchange="smRenderPreview()"> 📷 Instagram</label>
+                  <label style="display:flex; align-items:center; gap:8px; font-size:14px; cursor:pointer;"><input type="checkbox" class="sm-plat" value="x" onchange="smRenderPreview()"> 𝕏 X / Twitter</label>
+                  <label style="display:flex; align-items:center; gap:8px; font-size:14px; cursor:pointer;"><input type="checkbox" class="sm-plat" value="tiktok" onchange="smRenderPreview()"> 🎵 TikTok</label>
+                </div>
+              </div>
+              <div class="card" style="padding:16px;">
+                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:8px;">Post Type</label>
+                <select id="smPostType" onchange="smRenderPreview()" style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:14px;">
+                  <option value="championship">🏆 Championship Team</option>
+                  <option value="recap">📊 Event Recap</option>
+                  <option value="flyer">📣 Tournament Flyer / Promo</option>
+                  <option value="announcement">📢 Announcement</option>
+                  <option value="general" selected>✍️ General</option>
+                </select>
+              </div>
+              <div class="card" style="padding:16px;">
+                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:8px;">Event</label>
+                <select id="smEvent" style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:14px;"><option value="">— None —</option></select>
+              </div>
+              <div class="card" style="padding:16px;">
+                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:8px;">Image URL</label>
+                <input type="text" id="smImageUrl" placeholder="https://..." oninput="smRenderPreview()" style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; margin-bottom:10px;">
+                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:8px;">Link (optional)</label>
+                <input type="text" id="smLinkUrl" placeholder="https://..." style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">
+              </div>
+            </div>
+
+            <!-- CENTER: caption + AI -->
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="card" style="padding:16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                  <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">Caption</label>
+                  <button class="btn btn-primary btn-sm" id="smGenBtn" onclick="smGenerate()" style="font-size:12px; padding:7px 14px;">✨ Generate with AI</button>
+                </div>
+                <textarea id="smCaption" rows="10" placeholder="Write your post, or hit Generate with AI..." oninput="smUpdateCount(); smRenderPreview();" style="width:100%; padding:12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-family:'DM Sans',sans-serif; font-size:14px; line-height:1.5; resize:vertical;"></textarea>
+                <div style="display:flex; justify-content:space-between; margin-top:8px;">
+                  <span style="font-size:11px; color:var(--text-muted);">Hint: AI uses the Post Type + Event above.</span>
+                  <span style="font-size:11px; color:var(--text-muted);" id="smCharCount">0 chars</span>
+                </div>
+              </div>
+              <div class="card" style="padding:16px;">
+                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:8px;">Extra details for AI (optional)</label>
+                <input type="text" id="smDetails" placeholder="e.g. '12U champs went 5-0, beat the Sharks 8-2'" style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">
+              </div>
+            </div>
+
+            <!-- RIGHT: preview -->
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="card" style="padding:16px;">
+                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:12px;">Preview</label>
+                <div id="smPreview" style="background:#fff; border-radius:10px; overflow:hidden; color:#111;">
+                  <div style="padding:30px 16px; text-align:center; color:#999; font-size:13px;">Preview appears here</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="smCopyCaption()" style="width:100%; margin-top:12px; font-size:13px;">📋 Copy caption</button>
+                <p style="font-size:11px; color:var(--text-muted); margin-top:10px; line-height:1.4;">Auto-publishing is off until a social account is connected. For now, copy the caption and post manually.</p>
+              </div>
             </div>
           </div>
         </div>
@@ -7196,6 +7318,362 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
       if (page === 'team-mgmt' && typeof tmLoadTeams === 'function') {
         tmLoadTeams();
       }
+      if (page === 'social' && typeof smLoadPosts === 'function') {
+        smLoadPosts();
+      }
+    }
+
+    // ===== SOCIAL STUDIO =====
+    const SM_PLAT_LABEL = { facebook:'📘 Facebook', instagram:'📷 Instagram', x:'𝕏 X', tiktok:'🎵 TikTok' };
+    const SM_TYPE_LABEL = { championship:'🏆 Championship', recap:'📊 Recap', flyer:'📣 Promo', announcement:'📢 Announcement', general:'✍️ General' };
+    const smState = { posts: [], currentId: null, calView: 'month', calDate: new Date() };
+
+    async function smLoadPosts() {
+      try {
+        const resp = await fetch(API_BASE + '/api/social/posts');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        smState.posts = await resp.json();
+        smRenderList();
+      } catch (err) {
+        console.error('Social posts error:', err);
+        document.getElementById('smPostListBody').innerHTML =
+          '<div style="padding:30px; text-align:center; color:var(--text-muted);">Could not load posts. ' + err.message + '</div>';
+      }
+    }
+
+    function smRenderList() {
+      const posts = smState.posts || [];
+      const n = s => posts.filter(p => (p.status || 'draft') === s).length;
+      document.getElementById('smStatTotal').textContent = posts.length;
+      document.getElementById('smStatScheduled').textContent = n('scheduled');
+      document.getElementById('smStatPosted').textContent = n('posted');
+      document.getElementById('smStatDraft').textContent = n('draft');
+
+      const body = document.getElementById('smPostListBody');
+      if (!posts.length) {
+        body.innerHTML = '<div style="padding:40px; text-align:center; color:var(--text-muted);">No posts yet. Click <strong>+ New Post</strong> to start.</div>';
+        return;
+      }
+      body.innerHTML = '<table style="width:100%; border-collapse:collapse; font-size:14px;"><thead><tr style="text-align:left; color:var(--text-muted); font-size:12px; text-transform:uppercase; letter-spacing:.5px;">' +
+        '<th style="padding:10px 16px;">Title</th><th style="padding:10px 8px;">Type</th><th style="padding:10px 8px;">Channels</th><th style="padding:10px 8px; text-align:center;">Status</th><th style="padding:10px 8px;">When</th><th style="padding:10px 16px; text-align:right;">Actions</th>' +
+        '</tr></thead><tbody>' +
+        posts.map(p => {
+          const st = p.status || 'draft';
+          const sc = st === 'posted' ? '#2ecc71' : st === 'scheduled' ? '#f59e0b' : '#8892a4';
+          const chans = (p.platforms || []).map(x => (SM_PLAT_LABEL[x] || x).split(' ')[0]).join(' ') || '—';
+          const when = p.scheduled_at ? new Date(p.scheduled_at).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})
+                        : new Date(p.created_at).toLocaleDateString();
+          return '<tr style="border-bottom:1px solid var(--border);">' +
+            '<td style="padding:10px 16px; font-weight:600;">' + (p.title || '-') + '</td>' +
+            '<td style="padding:10px 8px; color:var(--text-muted);">' + (SM_TYPE_LABEL[p.post_type] || p.post_type || '-') + '</td>' +
+            '<td style="padding:10px 8px;">' + chans + '</td>' +
+            '<td style="padding:10px 8px; text-align:center;"><span style="color:' + sc + '; font-weight:600; text-transform:capitalize;">' + st + '</span></td>' +
+            '<td style="padding:10px 8px; color:var(--text-muted);">' + when + '</td>' +
+            '<td style="padding:10px 16px; text-align:right; white-space:nowrap;">' +
+              '<button class="btn btn-secondary btn-sm" style="font-size:11px; padding:5px 10px;" onclick="smEditPost(\'' + p.id + '\')">✏️ Edit</button>' +
+              '<button class="btn btn-secondary btn-sm" style="font-size:11px; padding:5px 10px; margin-left:6px; color:#e74c3c;" onclick="smDeletePost(\'' + p.id + '\', ' + JSON.stringify(p.title || '').replace(/"/g,'&quot;') + ')">🗑️</button>' +
+            '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }
+
+    function smShowView(which) {
+      ['smListView','smCalendarView','smEditorView'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = (id === which) ? '' : 'none';
+      });
+    }
+
+    function smPopulateEvents(selected) {
+      const sel = document.getElementById('smEvent');
+      const evts = (typeof allEcEvents !== 'undefined' && allEcEvents) ? allEcEvents : [];
+      sel.innerHTML = '<option value="">— None —</option>' +
+        evts.map(e => {
+          const name = e.event_name || e.name || 'Event';
+          return '<option value="' + name.replace(/"/g,'&quot;') + '"' + (name === selected ? ' selected' : '') + '>' + name + '</option>';
+        }).join('');
+    }
+
+    function smClearEditor() {
+      document.getElementById('smTitle').value = '';
+      document.getElementById('smCaption').value = '';
+      document.getElementById('smImageUrl').value = '';
+      document.getElementById('smLinkUrl').value = '';
+      document.getElementById('smDetails').value = '';
+      document.getElementById('smPostType').value = 'general';
+      document.querySelectorAll('.sm-plat').forEach(c => c.checked = false);
+    }
+
+    function smNewPost() {
+      smState.currentId = null;
+      smClearEditor();
+      smPopulateEvents('');
+      smUpdateCount();
+      smRenderPreview();
+      smShowView('smEditorView');
+    }
+
+    function smEditPost(id) {
+      const p = (smState.posts || []).find(x => x.id === id);
+      if (!p) return;
+      smState.currentId = id;
+      smClearEditor();
+      document.getElementById('smTitle').value = p.title || '';
+      document.getElementById('smCaption').value = p.caption || '';
+      document.getElementById('smImageUrl').value = p.image_url || '';
+      document.getElementById('smLinkUrl').value = p.link_url || '';
+      document.getElementById('smPostType').value = p.post_type || 'general';
+      (p.platforms || []).forEach(v => {
+        const cb = document.querySelector('.sm-plat[value="' + v + '"]');
+        if (cb) cb.checked = true;
+      });
+      smPopulateEvents(p.event_name || '');
+      smUpdateCount();
+      smRenderPreview();
+      smShowView('smEditorView');
+    }
+
+    function smBackToList() { smShowView('smListView'); smLoadPosts(); }
+
+    async function smDeletePost(id, title) {
+      if (!confirm('Delete post "' + (title || 'Untitled') + '"? This cannot be undone.')) return;
+      try {
+        const resp = await fetch(API_BASE + '/api/social/posts/' + id, { method: 'DELETE' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        if (typeof showToast === 'function') showToast('🗑️ Post deleted');
+        smLoadPosts();
+      } catch (err) { alert('Delete failed: ' + err.message); }
+    }
+
+    function smCollectPlatforms() {
+      return Array.from(document.querySelectorAll('.sm-plat:checked')).map(c => c.value);
+    }
+
+    function smPayload(extra) {
+      const base = {
+        title: document.getElementById('smTitle').value.trim() || 'Untitled post',
+        caption: document.getElementById('smCaption').value,
+        platforms: smCollectPlatforms(),
+        post_type: document.getElementById('smPostType').value,
+        event_name: document.getElementById('smEvent').value || null,
+        image_url: document.getElementById('smImageUrl').value.trim() || null,
+        link_url: document.getElementById('smLinkUrl').value.trim() || null,
+      };
+      return Object.assign(base, extra || {});
+    }
+
+    async function smPersist(payload) {
+      const id = smState.currentId;
+      const url = API_BASE + '/api/social/posts' + (id ? '/' + id : '');
+      const resp = await fetch(url, {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const saved = await resp.json();
+      if (saved && saved.id) smState.currentId = saved.id;
+      return saved;
+    }
+
+    async function smSaveDraft() {
+      try {
+        await smPersist(smPayload({ status: 'draft' }));
+        if (typeof showToast === 'function') showToast('💾 Draft saved');
+        smLoadPosts();
+      } catch (err) { alert('Save failed: ' + err.message); }
+    }
+
+    function smSchedule() {
+      if (!smCollectPlatforms().length) { alert('Pick at least one platform first.'); return; }
+      const overlay = document.createElement('div');
+      overlay.id = 'smSchedOverlay';
+      overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:9999; display:flex; align-items:center; justify-content:center;';
+      overlay.innerHTML = '<div style="background:var(--navy-light); border:1px solid var(--border); border-radius:12px; padding:24px; width:360px;">' +
+        '<h3 style="margin:0 0 14px;">Schedule Post</h3>' +
+        '<input type="datetime-local" id="smSchedWhen" style="width:100%; padding:10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:14px; margin-bottom:16px;">' +
+        '<div style="display:flex; gap:10px; justify-content:flex-end;">' +
+        '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'smSchedOverlay\').remove()">Cancel</button>' +
+        '<button class="btn btn-primary btn-sm" onclick="smConfirmSchedule()">Schedule</button></div></div>';
+      document.body.appendChild(overlay);
+    }
+
+    async function smConfirmSchedule() {
+      const v = document.getElementById('smSchedWhen').value;
+      if (!v) { alert('Pick a date & time.'); return; }
+      try {
+        await smPersist(smPayload({ status: 'scheduled', scheduled_at: new Date(v).toISOString() }));
+        document.getElementById('smSchedOverlay').remove();
+        if (typeof showToast === 'function') showToast('📅 Post scheduled');
+        smLoadPosts();
+      } catch (err) { alert('Schedule failed: ' + err.message); }
+    }
+
+    function smPublish() {
+      alert('Auto-publishing is not connected yet.\n\nTo enable it, connect a Facebook/Instagram or other social account. For now, use "Copy caption" and post manually, or schedule it as a reminder.');
+    }
+
+    async function smGenerate() {
+      const btn = document.getElementById('smGenBtn');
+      const orig = btn.textContent;
+      btn.textContent = '✨ Generating...'; btn.disabled = true;
+      try {
+        const evName = document.getElementById('smEvent').value || '';
+        const ev = (typeof allEcEvents !== 'undefined' && allEcEvents || []).find(e => (e.event_name || e.name) === evName);
+        const plats = smCollectPlatforms();
+        const resp = await fetch(API_BASE + '/api/social/generate', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            post_type: document.getElementById('smPostType').value,
+            event_name: evName || null,
+            venue: ev ? (ev.venue || '') : '',
+            dates: ev ? ((ev.start_date || '') + (ev.end_date ? ' - ' + ev.end_date : '')) : '',
+            platform: plats.map(p => (SM_PLAT_LABEL[p] || p).split(' ')[1] || p).join('/') || null,
+            details: document.getElementById('smDetails').value || '',
+          }),
+        });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        if (data.caption) {
+          document.getElementById('smCaption').value = data.caption;
+          smUpdateCount(); smRenderPreview();
+          if (typeof showToast === 'function') showToast('✨ Caption generated');
+        } else { throw new Error('No caption returned'); }
+      } catch (err) {
+        alert('Generation failed: ' + err.message);
+      } finally { btn.textContent = orig; btn.disabled = false; }
+    }
+
+    function smUpdateCount() {
+      const el = document.getElementById('smCharCount');
+      if (el) el.textContent = (document.getElementById('smCaption').value || '').length + ' chars';
+    }
+
+    function smRenderPreview() {
+      const cap = (document.getElementById('smCaption').value || '').trim();
+      const img = (document.getElementById('smImageUrl').value || '').trim();
+      const plats = smCollectPlatforms();
+      const chanBadges = plats.length
+        ? plats.map(p => '<span style="display:inline-block; background:#eef1f6; color:#334; border-radius:12px; padding:2px 10px; font-size:11px; margin-right:5px;">' + (SM_PLAT_LABEL[p] || p) + '</span>').join('')
+        : '<span style="color:#aaa; font-size:12px;">No channel selected</span>';
+      const box = document.getElementById('smPreview');
+      box.innerHTML =
+        '<div style="padding:10px 12px; border-bottom:1px solid #eee; display:flex; align-items:center; gap:8px;">' +
+          '<div style="width:34px; height:34px; border-radius:50%; background:#0b2545; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px;">U</div>' +
+          '<div><div style="font-weight:700; font-size:13px;">Unrivaled Baseball</div><div style="font-size:11px; color:#888;">Sponsored · 🌎</div></div>' +
+        '</div>' +
+        '<div style="padding:10px 12px; font-size:13px; line-height:1.45; white-space:pre-wrap; color:#111;">' + (cap ? cap.replace(/</g,'&lt;') : '<span style="color:#bbb;">Your caption preview…</span>') + '</div>' +
+        (img ? '<img src="' + img.replace(/"/g,'&quot;') + '" style="width:100%; display:block; max-height:260px; object-fit:cover;" onerror="this.style.display=\'none\'">' : '') +
+        '<div style="padding:10px 12px; border-top:1px solid #eee;">' + chanBadges + '</div>';
+    }
+
+    function smCopyCaption() {
+      const cap = document.getElementById('smCaption').value || '';
+      if (!cap) { alert('Nothing to copy yet.'); return; }
+      navigator.clipboard.writeText(cap).then(
+        () => { if (typeof showToast === 'function') showToast('📋 Caption copied'); },
+        () => alert('Copy failed — select the text manually.')
+      );
+    }
+
+    // --- Templates ---
+    const SM_TEMPLATES = [
+      { key:'championship', icon:'🏆', name:'Championship Champs', type:'championship', title:'Championship Post',
+        caption:'🏆 CHAMPIONS! 🏆\n\nCongratulations to [TEAM NAME] for winning the [AGE] division at [EVENT]! An incredible weekend of baseball. 👏\n\n#Champions #YouthBaseball #TravelBall' },
+      { key:'recap', icon:'📊', name:'Event Recap', type:'recap', title:'Event Recap Post',
+        caption:'What a weekend at [EVENT]! 🔥\n\nTop-tier competition, great families, and baseball played the right way. Thank you to every team that came out. See you next time!\n\n#YouthBaseball #TournamentRecap' },
+      { key:'flyer', icon:'📣', name:'Registration Promo', type:'flyer', title:'Registration Promo',
+        caption:'🚨 REGISTRATION OPEN 🚨\n\n[EVENT] — [DATES] at [VENUE].\nSpots are filling fast. Lock in your team today! 🔗 Link in bio.\n\n#TravelBall #BaseballTournament #RegisterNow' },
+      { key:'announcement', icon:'📢', name:'Announcement', type:'announcement', title:'Announcement',
+        caption:'📢 Heads up, baseball families!\n\n[YOUR ANNOUNCEMENT HERE]\n\nQuestions? Drop them below. 👇\n\n#YouthBaseball' },
+    ];
+
+    function smShowTemplates() {
+      const overlay = document.createElement('div');
+      overlay.id = 'smTplOverlay';
+      overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px;';
+      overlay.innerHTML = '<div style="background:var(--navy-light); border:1px solid var(--border); border-radius:12px; padding:24px; width:520px; max-width:100%;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;"><h3 style="margin:0;">Start from a Template</h3>' +
+        '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'smTplOverlay\').remove()">✕</button></div>' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">' +
+        SM_TEMPLATES.map(t => '<div onclick="smUseTemplate(\'' + t.key + '\')" style="cursor:pointer; background:var(--navy); border:1px solid var(--border); border-radius:10px; padding:16px; transition:border-color .15s;" onmouseover="this.style.borderColor=\'var(--blue-bright)\'" onmouseout="this.style.borderColor=\'var(--border)\'">' +
+          '<div style="font-size:28px; margin-bottom:6px;">' + t.icon + '</div><div style="font-weight:700; font-size:14px;">' + t.name + '</div>' +
+          '<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">' + (SM_TYPE_LABEL[t.type] || t.type) + '</div></div>').join('') +
+        '</div></div>';
+      document.body.appendChild(overlay);
+    }
+
+    function smUseTemplate(key) {
+      const t = SM_TEMPLATES.find(x => x.key === key);
+      const o = document.getElementById('smTplOverlay'); if (o) o.remove();
+      if (!t) return;
+      smState.currentId = null;
+      smClearEditor();
+      smPopulateEvents('');
+      document.getElementById('smTitle').value = t.title;
+      document.getElementById('smPostType').value = t.type;
+      document.getElementById('smCaption').value = t.caption;
+      const fb = document.querySelector('.sm-plat[value="facebook"]'); if (fb) fb.checked = true;
+      const ig = document.querySelector('.sm-plat[value="instagram"]'); if (ig) ig.checked = true;
+      smUpdateCount(); smRenderPreview();
+      smShowView('smEditorView');
+    }
+
+    // --- Calendar ---
+    function smShowCalendar() { smState.calDate = new Date(); smShowView('smCalendarView'); smSetCalView(smState.calView); }
+    function smCalBack() { smShowView('smListView'); smLoadPosts(); }
+    function smSetCalView(v) {
+      smState.calView = v;
+      const m = document.getElementById('smCalMonthBtn'), y = document.getElementById('smCalYearBtn');
+      if (m && y) { m.className = 'btn btn-sm ' + (v==='month'?'btn-primary':'btn-secondary'); y.className = 'btn btn-sm ' + (v==='year'?'btn-primary':'btn-secondary'); }
+      smRenderCalendar();
+    }
+    function smCalShift(d) {
+      const c = smState.calDate;
+      if (smState.calView === 'month') c.setMonth(c.getMonth() + d); else c.setFullYear(c.getFullYear() + d);
+      smRenderCalendar();
+    }
+    function smCalToday() { smState.calDate = new Date(); smRenderCalendar(); }
+
+    function smCalColor(st) { return st === 'posted' ? '#2ecc71' : st === 'scheduled' ? '#f59e0b' : '#8892a4'; }
+
+    function smRenderCalendar() {
+      const body = document.getElementById('smCalendarBody');
+      const posts = (smState.posts || []).filter(p => p.scheduled_at);
+      const d = smState.calDate;
+      const nav = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">' +
+        '<button class="btn btn-secondary btn-sm" onclick="smCalShift(-1)">←</button>' +
+        '<div style="display:flex; align-items:center; gap:10px;"><strong style="font-size:18px;">' +
+          (smState.calView === 'month' ? d.toLocaleString([], {month:'long', year:'numeric'}) : d.getFullYear()) +
+        '</strong><button class="btn btn-secondary btn-sm" onclick="smCalToday()">Today</button></div>' +
+        '<button class="btn btn-secondary btn-sm" onclick="smCalShift(1)">→</button></div>';
+
+      if (smState.calView === 'year') {
+        let cells = '';
+        for (let mo = 0; mo < 12; mo++) {
+          const items = posts.filter(p => { const pd = new Date(p.scheduled_at); return pd.getFullYear() === d.getFullYear() && pd.getMonth() === mo; });
+          cells += '<div style="border:1px solid var(--border); border-radius:8px; padding:12px; min-height:90px;">' +
+            '<div style="font-weight:700; margin-bottom:6px;">' + new Date(d.getFullYear(), mo, 1).toLocaleString([], {month:'short'}) + '</div>' +
+            items.slice(0,4).map(p => '<div style="font-size:11px; color:' + smCalColor(p.status) + '; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">● ' + (p.title||'Post') + '</div>').join('') +
+            (items.length > 4 ? '<div style="font-size:11px; color:var(--text-muted);">+' + (items.length-4) + ' more</div>' : '') + '</div>';
+        }
+        body.innerHTML = nav + '<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px;">' + cells + '</div>';
+        return;
+      }
+
+      const year = d.getFullYear(), month = d.getMonth();
+      const first = new Date(year, month, 1).getDay();
+      const days = new Date(year, month + 1, 0).getDate();
+      const dow = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x => '<div style="text-align:center; font-size:12px; color:var(--text-muted); font-weight:600; padding:6px;">' + x + '</div>').join('');
+      let cells = '';
+      for (let i = 0; i < first; i++) cells += '<div></div>';
+      for (let day = 1; day <= days; day++) {
+        const items = posts.filter(p => { const pd = new Date(p.scheduled_at); return pd.getFullYear()===year && pd.getMonth()===month && pd.getDate()===day; });
+        cells += '<div style="border:1px solid var(--border); border-radius:8px; padding:6px; min-height:84px;">' +
+          '<div style="font-size:12px; font-weight:600; margin-bottom:4px;">' + day + '</div>' +
+          items.slice(0,3).map(p => '<div onclick="smEditPost(\'' + p.id + '\')" title="' + (p.title||'').replace(/"/g,'&quot;') + '" style="cursor:pointer; font-size:10px; background:' + smCalColor(p.status) + '22; color:' + smCalColor(p.status) + '; border-radius:4px; padding:2px 4px; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + (p.title||'Post') + '</div>').join('') +
+          (items.length > 3 ? '<div style="font-size:10px; color:var(--text-muted);">+' + (items.length-3) + '</div>' : '') + '</div>';
+      }
+      body.innerHTML = nav + '<div style="display:grid; grid-template-columns:repeat(7,1fr); gap:6px;">' + dow + cells + '</div>';
     }
 
     // ===== UTILS =====
@@ -7962,18 +8440,16 @@ async function saveBcastTemplate() {
       document.getElementById('ecTotalEvents').textContent = events?.length || 0;
       document.getElementById('ecEventCount').textContent = events?.length || 0;
 
-      let totalGames = 0, totalRevenue = 0, outstanding = 0;
-      events?.forEach(e => {
-        totalGames += e.game_count || 0;
-        const amount = (e.game_count || 0) * EC_PRICE_PER_GAME;
-        if (e.invoice_status === 'paid') totalRevenue += amount;
-        else outstanding += amount;
-      });
-      
-      document.getElementById('ecTotalGames').textContent = totalGames;
-      document.getElementById('ecTotalRevenue').textContent = '$' + totalRevenue;
-      document.getElementById('ecOutstanding').textContent = '$' + outstanding;
-      
+      // Event-focused stats (no games/money on this build)
+      const ecToday = new Date(); ecToday.setHours(0,0,0,0);
+      const ecUpcomingCount = (events || []).filter(e => {
+        const d = e.start_date ? new Date(e.start_date) : null;
+        return d && d >= ecToday;
+      }).length;
+      const ecStates = new Set((events || []).map(e => eventState(e)).filter(Boolean));
+      const upcEl = document.getElementById('ecUpcoming'); if (upcEl) upcEl.textContent = ecUpcomingCount;
+      const stEl = document.getElementById('ecTotalStates'); if (stEl) stEl.textContent = ecStates.size;
+
       const container = document.getElementById('ecEventsList');
       if (!events || events.length === 0) {
         const anyFilter = stateF || sportF || (filter && filter !== 'all');
@@ -7993,6 +8469,8 @@ async function saveBcastTemplate() {
         teamCountsByEvent[et.event_id].total++;
         if (et.team && et.team.gc_team_id) teamCountsByEvent[et.event_id].linked++;
       });
+      const ecTeamsEl = document.getElementById('ecTotalTeams');
+      if (ecTeamsEl) ecTeamsEl.textContent = (allEventTeams || []).length;
 
       // ── Sort (client-side) per the Sort dropdown ──
       const sortF = document.getElementById('ecSortFilter')?.value || 'date_desc';
