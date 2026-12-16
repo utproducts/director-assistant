@@ -2198,10 +2198,13 @@
             <h2 style="font-size:24px; font-weight:700;">Event Central</h2>
             <p style="color:var(--text-secondary); font-size:14px; margin-top:4px;">Manage tournaments — live stats, rosters, invoicing</p>
           </div>
-          <button class="btn btn-primary" onclick="showCreateEventModal()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            New Event
-          </button>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-secondary" id="ecImportBtn" onclick="importFlEvents()" title="Pull Florida events for your directors from flbaseball.usssa.com">⬇️ Import FL Events</button>
+            <button class="btn btn-primary" onclick="showCreateEventModal()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              New Event
+            </button>
+          </div>
         </div>
 
         <!-- Stats Summary -->
@@ -7899,6 +7902,26 @@ async function saveBcastTemplate() {
       sel.innerHTML = '<option value="">All States</option>' +
         states.map(s => `<option value="${s}">${s}</option>`).join('');
       if (states.includes(current)) sel.value = current;
+    }
+
+    async function importFlEvents() {
+      if (!confirm('Import Florida events from flbaseball.usssa.com for your directors (Rutherford, Miller, Hassett, Hannaseck)?\n\nIt scans all event pages and adds or updates matching events. This can take ~30 seconds.')) return;
+      const btn = document.getElementById('ecImportBtn');
+      const orig = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Importing…'; }
+      try {
+        const resp = await fetch(API_BASE + '/api/ec/import-flbaseball-events', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({})
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Import failed');
+        showToast('✅ ' + data.matched + ' matched — ' + data.created + ' added, ' + data.updated + ' updated' + (data.errors ? ', ' + data.errors + ' errors' : ''));
+        if (typeof loadECEvents === 'function') loadECEvents();
+      } catch (err) {
+        showToast('❌ Import error: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+      }
     }
 
     async function loadECEvents() {
