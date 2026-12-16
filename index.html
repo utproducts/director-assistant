@@ -1574,38 +1574,35 @@
             <p id="overviewSubtitle">Welcome back!</p>
           </div>
           <div style="display:flex; gap:10px; align-items:center;">
-            <button class="btn btn-secondary btn-sm" onclick="rescrapeWebsite()" data-role="admin">🕷️ Re-Scrape Website</button>
-            <div class="bot-status" data-role="admin">
-              <div class="pulse"></div>
-              <span style="font-size:13px; color:var(--success); font-weight:600;">AI Bot Active</span>
-            </div>
+            <button class="btn btn-secondary" id="dashImportBtn" onclick="importFlEvents()">⬇️ Import FL Events</button>
+            <button class="btn btn-primary" onclick="showCreateEventModal()">+ New Event</button>
           </div>
         </div>
 
         <!-- Quick Stats -->
         <div class="stats-row" id="overviewStats">
           <div class="stat-card">
-            <div class="stat-label">Active Events</div>
+            <div class="stat-label">Total Events</div>
             <div class="stat-value" id="statActiveEvents">—</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Total Games</div>
-            <div class="stat-value" id="statTotalGames">—</div>
+            <div class="stat-label">Upcoming</div>
+            <div class="stat-value" id="statUpcoming" style="color:var(--blue-bright);">—</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Teams</div>
             <div class="stat-value" id="statTotalTeams">—</div>
           </div>
-          <div class="stat-card" data-role="admin">
-            <div class="stat-label">Outstanding</div>
-            <div class="stat-value" id="statOutstandingAmt" style="color:var(--warning);">—</div>
+          <div class="stat-card">
+            <div class="stat-label">Coaches</div>
+            <div class="stat-value" id="statCoaches" style="color:var(--success);">—</div>
           </div>
         </div>
 
         <!-- Current / Recent Events -->
         <div class="card" style="margin-bottom:20px;">
           <div class="card-header">
-            <h3>Current & Upcoming Events</h3>
+            <h3>Upcoming Events</h3>
             <button class="btn btn-secondary btn-sm" onclick="switchPage('event-central', document.querySelector('[onclick*=event-central]'))">All Events →</button>
           </div>
           <div class="card-body" style="padding:16px;" id="overviewEventCards">
@@ -3881,63 +3878,53 @@ This is a one-time submission — your link will be used for all events this sea
     
     async function loadOverviewCards() {
       var today = new Date().toISOString().split('T')[0];
-      
-      // Load all events
-      var { data: allEvts } = await scopeQuery(sb.from('ec_events').select('*')).order('start_date', { ascending: false });
+
+      var { data: allEvts } = await scopeQuery(sb.from('ec_events').select('*')).order('start_date', { ascending: true });
       allEvts = allEvts || [];
-      
-      // Compute stats
+
       var activeEvents = allEvts.filter(function(e) { return e.start_date <= today && e.end_date >= today; });
       var upcomingEvents = allEvts.filter(function(e) { return e.start_date > today; });
-      var currentAndUpcoming = activeEvents.concat(upcomingEvents).slice(0, 6);
-      var totalGames = allEvts.reduce(function(sum, e) { return sum + (e.game_count || 0); }, 0);
-      var outstanding = allEvts.filter(function(e) { return e.invoice_status !== 'paid'; }).reduce(function(sum, e) { return sum + ((e.game_count || 0) * EC_PRICE_PER_GAME); }, 0);
-      
-      // Count teams
-      var { count: teamCount } = await sb.from('ec_event_teams').select('id', { count: 'exact' });
-      
-      document.getElementById('statActiveEvents').textContent = activeEvents.length || allEvts.length;
-      document.getElementById('statTotalGames').textContent = totalGames;
-      document.getElementById('statTotalTeams').textContent = teamCount || 0;
-      var outEl = document.getElementById('statOutstandingAmt');
-      if (outEl) outEl.textContent = '$' + outstanding;
-      
-      // Subtitle
-      document.getElementById('overviewSubtitle').textContent = activeEvents.length > 0 
-        ? activeEvents.length + ' event' + (activeEvents.length > 1 ? 's' : '') + ' happening now!'
-        : 'Welcome back!';
-      
-      // Event cards
+      var list = activeEvents.concat(upcomingEvents).slice(0, 12);
+
+      // Counts
+      var { count: teamCount } = await sb.from('ec_event_teams').select('id', { count: 'exact', head: true });
+      var coachCount = 0;
+      try { var r = await sb.from('crm_contacts').select('id', { count: 'exact', head: true }).eq('is_active', true); coachCount = r.count || 0; } catch (e) {}
+
+      document.getElementById('statActiveEvents').textContent = allEvts.length;
+      var upEl = document.getElementById('statUpcoming'); if (upEl) upEl.textContent = (activeEvents.length + upcomingEvents.length);
+      document.getElementById('statTotalTeams').textContent = (teamCount || 0).toLocaleString();
+      var coEl = document.getElementById('statCoaches'); if (coEl) coEl.textContent = coachCount.toLocaleString();
+
+      document.getElementById('overviewSubtitle').textContent = activeEvents.length > 0
+        ? activeEvents.length + ' event' + (activeEvents.length > 1 ? 's' : '') + ' happening now'
+        : (upcomingEvents.length > 0 ? upcomingEvents.length + ' upcoming event' + (upcomingEvents.length > 1 ? 's' : '') : 'Your Florida tournaments at a glance');
+
       var cardsEl = document.getElementById('overviewEventCards');
-      if (currentAndUpcoming.length === 0) {
-        cardsEl.innerHTML = '<div style="text-align:center; padding:30px; color:var(--text-muted);">No current or upcoming events.</div>';
-      } else {
-        cardsEl.innerHTML = currentAndUpcoming.map(function(e) {
-          var isActive = e.start_date <= today && e.end_date >= today;
-          var isUpcoming = e.start_date > today;
-          var statusText = isActive ? 'LIVE' : (isUpcoming ? 'UPCOMING' : 'COMPLETE');
-          var statusColor = isActive ? 'var(--danger)' : (isUpcoming ? 'var(--blue-bright)' : 'var(--text-muted)');
-          var games = e.game_count || 0;
-          var eName = (e.name || e.event_name || 'Untitled').replace(/'/g, "\\'");
-          return '<div id="evtCard-' + e.id + '" style="background:var(--navy-light); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:10px; cursor:pointer; transition:border-color 0.2s;" onclick="selectOverviewEvent(\'' + e.id + '\', \'' + eName + '\')" onmouseover="this.style.borderColor=\'var(--blue-bright)\'" onmouseout="if(!this.classList.contains(\'selected\'))this.style.borderColor=\'var(--border)\'">' +
-            '<div style="display:flex; justify-content:space-between; align-items:flex-start;">' +
-              '<div>' +
-                '<div style="font-size:16px; font-weight:700;">' + (e.name || e.event_name || 'Untitled') + '</div>' +
-                '<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">📅 ' + (e.start_date || '') + ' to ' + (e.end_date || '') + '</div>' +
-                '<div style="font-size:12px; color:var(--text-muted);">📍 ' + (e.venue || e.location || '') + '</div>' +
-              '</div>' +
-              '<div style="text-align:right;">' +
-                '<div style="display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:10px; font-size:11px; font-weight:700; color:' + statusColor + '; background:' + statusColor + '15;">' +
-                  (isActive ? '<span style="width:6px; height:6px; border-radius:50%; background:' + statusColor + '; animation:pulse 2s infinite;"></span>' : '') +
-                  statusText +
-                '</div>' +
-                '<div style="font-size:20px; font-weight:800; margin-top:8px;">' + games + '</div>' +
-                '<div style="font-size:10px; color:var(--text-muted); text-transform:uppercase;">games</div>' +
-              '</div>' +
-            '</div>' +
-          '</div>';
-        }).join('');
+      if (list.length === 0) {
+        cardsEl.innerHTML = '<div style="text-align:center; padding:34px; color:var(--text-muted);">No upcoming events yet. '
+          + '<button class="btn btn-secondary btn-sm" style="margin-left:8px;" onclick="importFlEvents()">⬇️ Import FL Events</button></div>';
+        return;
       }
+      cardsEl.innerHTML = list.map(function(e) {
+        var isActive = e.start_date <= today && e.end_date >= today;
+        var statusText = isActive ? 'LIVE' : 'UPCOMING';
+        var statusColor = isActive ? 'var(--danger)' : 'var(--blue-bright)';
+        var ages = (e.age_groups && e.age_groups.length) ? e.age_groups.join(', ') : '';
+        var dir = e.director_name || '';
+        return '<div onclick="switchPage(\'event-central\', document.querySelector(\'[onclick*=event-central]\'))" style="background:var(--navy-light); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:10px; cursor:pointer; transition:border-color .2s;" onmouseover="this.style.borderColor=\'var(--blue-bright)\'" onmouseout="this.style.borderColor=\'var(--border)\'">' +
+          '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">' +
+            '<div style="min-width:0;">' +
+              '<div style="font-size:16px; font-weight:700;">' + (e.name || e.event_name || 'Untitled') + '</div>' +
+              '<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">📅 ' + (e.start_date || '') + ' → ' + (e.end_date || '') + '</div>' +
+              '<div style="font-size:12px; color:var(--text-muted);">📍 ' + (e.venue || e.location || '—') + '</div>' +
+              (dir ? '<div style="font-size:12px; color:var(--text-muted);">👤 ' + dir + '</div>' : '') +
+              (ages ? '<div style="font-size:12px; color:var(--text-muted);">⚾ ' + ages + '</div>' : '') +
+            '</div>' +
+            '<span style="flex:none; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:.5px; color:' + statusColor + '; background:' + statusColor + '18;">' + statusText + '</span>' +
+          '</div>' +
+        '</div>';
+      }).join('');
     }
     
     // ─── OVERVIEW: EVENT-DRIVEN GAME CARDS ──────
@@ -6959,10 +6946,23 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
               <td style="padding:10px 16px; text-align:right; color:var(--text-muted);">${new Date(c.created_at).toLocaleDateString()}</td>
               <td style="padding:10px 16px; text-align:right;">
                 <button class="btn btn-secondary btn-sm" style="font-size:11px; padding:5px 10px;" onclick="ebLoadCampaign('${c.id}')">✏️ Edit</button>
+                <button class="btn btn-secondary btn-sm" style="font-size:11px; padding:5px 10px; margin-left:6px; color:#e74c3c;" onclick="ebDeleteCampaign('${c.id}', ${JSON.stringify(c.name||'').replace(/"/g,'&quot;')})">🗑️ Delete</button>
               </td>
             </tr>`;
           }).join('') + '</tbody></table>';
       } catch (err) { console.error('Email campaigns error:', err); }
+    }
+
+    async function ebDeleteCampaign(id, name) {
+      if (!confirm('Delete campaign "' + (name || 'Untitled') + '"?\n\nThis permanently removes it and cannot be undone.')) return;
+      try {
+        const resp = await fetch(API_BASE + '/api/email/campaigns/' + id, { method: 'DELETE' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        if (typeof showToast === 'function') showToast('🗑️ Campaign deleted');
+        loadEmailCampaigns();
+      } catch (err) {
+        alert('Delete failed: ' + err.message);
+      }
     }
 
     async function ebLoadCampaign(id) {
