@@ -1510,7 +1510,7 @@
           <span class="nav-badge" id="ecEventCount" style="background:linear-gradient(135deg,#f59e0b,#ef4444)">0</span>
         </div>
         <!-- HIDDEN 2026-12 (FL-ops cleanup; GameChanger paused). Re-enable by removing style="display:none". Section code + data fully intact. -->
-        <div class="nav-item" onclick="switchPage('team-mgmt', this)" data-role="admin" style="display:none;">
+        <div class="nav-item" onclick="switchPage('team-mgmt', this)" style="display:none;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
           Team Mgmt
         </div>
@@ -7864,8 +7864,21 @@ async function saveBcastTemplate() {
     }
 
     // Init — check for existing session and payment status
+    // ─── LOGIN DISABLED (temporary — user-based permissions coming later) ───
+    // Opens the dashboard directly as an admin. The auth/login code (authScreen,
+    // checkSession, handleLogin, etc.) is left fully intact. To re-enable login,
+    // set LOGIN_DISABLED = false.
+    const LOGIN_DISABLED = true;
     checkPaymentStatus();
-    checkSession();
+    if (LOGIN_DISABLED) {
+      currentDirector = currentDirector || { name: 'USSSA Florida', organization: 'USSSA Florida', email: 'admin@local', role: 'admin' };
+      currentDirector.role = 'admin';
+      try { checkAdminRole(); } catch (e) {}
+      showDashboard();
+      document.querySelectorAll('[onclick*="handleLogout"]').forEach(el => { el.style.display = 'none'; });
+    } else {
+      checkSession();
+    }
   
     // ═══ EVENT CENTRAL ═══════════════════════════════════════════
     
