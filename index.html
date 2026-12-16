@@ -3511,14 +3511,11 @@ This is a one-time submission — your link will be used for all events this sea
   <div class="page-section" id="page-reg-tracker">
     <div class="page-header">
       <div>
-        <h1>Registration Tracker</h1>
-        <p>Live USSSA tournament registration feed — auto-refreshes every 10 minutes</p>
+        <h1>Registrations</h1>
+        <p>Team registrations across your directors’ events — synced from USSSA</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
-        <span id="rtLastPoll" style="font-size:12px;color:var(--text-muted);">Last sync: never</span>
-        <span id="rtLiveDot" style="width:8px;height:8px;background:var(--success);border-radius:50%;display:inline-block;"></span>
-        <button class="btn btn-secondary btn-sm" onclick="rtForceRefresh()">Refresh Now</button>
-        <button class="btn btn-secondary btn-sm" onclick="rtShowCookieModal()">USSSA Setup</button>
+        <button class="btn btn-secondary btn-sm" onclick="importFlEvents(event)">⬇️ Refresh</button>
       </div>
     </div>
 
@@ -3530,39 +3527,33 @@ This is a one-time submission — your link will be used for all events this sea
       </div>
       <div style="background:var(--navy-light);border-radius:var(--radius-sm);padding:16px;border-left:4px solid var(--success);">
         <div style="font-size:24px;font-weight:700;" id="rtStatTeams">0</div>
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Total Teams</div>
+        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Teams Entered</div>
       </div>
       <div style="background:var(--navy-light);border-radius:var(--radius-sm);padding:16px;border-left:4px solid var(--blue-bright);">
-        <div style="font-size:24px;font-weight:700;" id="rtStatRevenue">$0</div>
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Entry Revenue</div>
+        <div style="font-size:24px;font-weight:700;" id="rtStatApproved">0</div>
+        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Teams Approved</div>
       </div>
       <div style="background:var(--navy-light);border-radius:var(--radius-sm);padding:16px;border-left:4px solid var(--warning);">
-        <div style="font-size:24px;font-weight:700;" id="rtStatEntries">0</div>
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Recent Entries</div>
+        <div style="font-size:24px;font-weight:700;" id="rtStatDivisions">0</div>
+        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Divisions</div>
       </div>
     </div>
 
     <!-- Filters -->
     <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
-      <input type="text" id="rtSearch" placeholder="Search events, teams, directors..." style="flex:1;min-width:200px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:14px;" oninput="rtRender()">
-      <select id="rtRegionFilter" onchange="rtRender()" style="padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:14px;">
-        <option value="">All Regions</option>
-        <option value="AZ1">AZ1 - Arizona</option>
-        <option value="CA1">CA1 - Southern Cal</option>
-        <option value="CA2">CA2 - Southern Cal</option>
-        <option value="FL1">FL1 - Florida</option>
-        <option value="IA1">IA1 - Iowa</option>
-        <option value="KS1">KS1 - Kansas</option>
-        <option value="LA1">LA1 - Louisiana</option>
-        <option value="NCTB">NCTB - NorCal</option>
-        <option value="TX1">TX1 - Texas</option>
+      <input type="text" id="rtSearch" placeholder="Search events, directors, venues..." style="flex:1;min-width:200px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:14px;" oninput="rtRender()">
+      <select id="rtStateFilter" onchange="rtRender()" style="padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:14px;">
+        <option value="">All States</option>
+      </select>
+      <select id="rtSportFilter" onchange="rtRender()" style="padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:14px;">
+        <option value="">All Sports</option>
+        <option value="baseball">⚾ Baseball</option>
+        <option value="fastpitch">🥎 Fastpitch</option>
       </select>
       <select id="rtSort" onchange="rtRender()" style="padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:14px;">
         <option value="date-asc">Soonest First</option>
         <option value="date-desc">Latest First</option>
         <option value="teams-desc">Most Teams</option>
-        <option value="revenue-desc">Highest Revenue</option>
-        <option value="region">By Region</option>
       </select>
       <button class="btn btn-secondary btn-sm" onclick="rtToggleAll(true)">Expand All</button>
       <button class="btn btn-secondary btn-sm" onclick="rtToggleAll(false)">Collapse All</button>
@@ -10968,123 +10959,105 @@ async function addNewUser() {
 
     async function rtLoadData() {
       try {
-        const [eventsRes, entriesRes, pollRes] = await Promise.all([
-          sb.from('usssa_events').select('*').eq('season', 2026).order('start_date', {ascending: true}),
-          sb.from('usssa_registrations').select('*').order('entry_date', {ascending: false}).limit(500),
-          sb.from('usssa_poll_log').select('*').order('poll_time', {ascending: false}).limit(1)
-        ]);
-        rtEvents = eventsRes.data || [];
-        rtEntries = entriesRes.data || [];
-        const lastPoll = pollRes.data?.[0];
-        document.getElementById('rtLastPoll').textContent = lastPoll
-          ? 'Last sync: ' + new Date(lastPoll.poll_time).toLocaleString() + ' (' + lastPoll.status + ')'
-          : 'Last sync: never';
-        document.getElementById('rtLiveDot').style.background = lastPoll?.status === 'success' ? 'var(--success)' : 'var(--warning)';
-        document.getElementById('regTrackerCount').textContent = rtEvents.length;
+        const q = (typeof scopeQuery === 'function') ? scopeQuery(sb.from('ec_events').select('*')) : sb.from('ec_events').select('*');
+        const { data } = await q;
+        rtEvents = data || [];
+        // Populate the State filter from the data
+        const stateSel = document.getElementById('rtStateFilter');
+        if (stateSel) {
+          const cur = stateSel.value;
+          const states = [...new Set(rtEvents.map(e => (typeof eventState === 'function') ? eventState(e) : '').filter(Boolean))].sort();
+          stateSel.innerHTML = '<option value="">All States</option>' + states.map(s => `<option value="${s}">${s}</option>`).join('');
+          if (states.includes(cur)) stateSel.value = cur;
+        }
+        const badge = document.getElementById('regTrackerCount'); if (badge) badge.textContent = rtEvents.length;
         rtRender();
       } catch(e) {
         console.error('RT load error:', e);
       }
     }
 
-    function rtParseTeams(s) {
-      if (!s) return 0;
-      return parseInt(s.toString().split('/')[0]) || 0;
-    }
-
-    function rtParseMoney(s) {
-      if (!s) return 0;
-      return parseFloat(s.toString().replace(/[$,]/g,'')) || 0;
-    }
-
     function rtRender() {
       const search = (document.getElementById('rtSearch')?.value || '').toLowerCase();
-      const regionFilter = document.getElementById('rtRegionFilter')?.value || '';
+      const stateFilter = document.getElementById('rtStateFilter')?.value || '';
+      const sportFilter = document.getElementById('rtSportFilter')?.value || '';
       const sortBy = document.getElementById('rtSort')?.value || 'date-asc';
 
-      let filtered = rtEvents.filter(e => {
-        if (regionFilter && e.region !== regionFilter) return false;
+      let filtered = (rtEvents || []).filter(e => {
+        if (stateFilter && ((typeof eventState === 'function') ? eventState(e) : '') !== stateFilter) return false;
+        if (sportFilter && ((typeof eventSport === 'function') ? eventSport(e) : 'baseball') !== sportFilter) return false;
         if (search) {
-          const s = [e.event_name, e.event_id, e.director, e.location, e.region, e.state].join(' ').toLowerCase();
+          const s = [e.name, e.event_name, e.director_name, e.venue].join(' ').toLowerCase();
           if (!s.includes(search)) return false;
         }
         return true;
       });
 
+      const teamsOf = e => e.team_count || 0;
       filtered.sort((a, b) => {
         switch(sortBy) {
           case 'date-desc': return new Date(b.start_date||0) - new Date(a.start_date||0);
-          case 'date-asc': return new Date(a.start_date||0) - new Date(b.start_date||0);
-          case 'teams-desc': return rtParseTeams(b.teams_placed) - rtParseTeams(a.teams_placed);
-          case 'revenue-desc': return rtParseMoney(b.total_due) - rtParseMoney(a.total_due);
-          case 'region': return (a.region||'').localeCompare(b.region||'');
-          default: return 0;
+          case 'teams-desc': return teamsOf(b) - teamsOf(a);
+          case 'date-asc':
+          default: return new Date(a.start_date||0) - new Date(b.start_date||0);
         }
       });
 
       // Stats
-      const totalTeams = filtered.reduce((s,e) => s + rtParseTeams(e.teams_placed), 0);
-      const totalRevenue = filtered.reduce((s,e) => s + rtParseMoney(e.total_due), 0);
+      const divList = e => Array.isArray(e.divisions_json) ? e.divisions_json : [];
+      const totalTeams = filtered.reduce((s,e) => s + teamsOf(e), 0);
+      const totalApproved = filtered.reduce((s,e) => s + (e.team_approved_count || 0), 0);
+      const totalDivisions = filtered.reduce((s,e) => s + divList(e).length, 0);
       document.getElementById('rtStatEvents').textContent = filtered.length;
       document.getElementById('rtStatTeams').textContent = totalTeams.toLocaleString();
-      document.getElementById('rtStatRevenue').textContent = '$' + totalRevenue.toLocaleString();
-      document.getElementById('rtStatEntries').textContent = rtEntries.length;
-
-      // Group entries by event
-      const entryMap = {};
-      rtEntries.forEach(r => {
-        const key = r.event_id || (r.tournament||'').split('(')[0].trim();
-        if (!entryMap[key]) entryMap[key] = [];
-        entryMap[key].push(r);
-      });
+      document.getElementById('rtStatApproved').textContent = totalApproved.toLocaleString();
+      document.getElementById('rtStatDivisions').textContent = totalDivisions.toLocaleString();
 
       const container = document.getElementById('rtEventList');
       if (filtered.length === 0) {
-        container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);">No events found. Click "USSSA Setup" to connect your USSSA session and start syncing data.</div>';
+        container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);">' +
+          ((rtEvents||[]).length ? 'No events match these filters.' : 'No events yet. Click <strong>⬇️ Refresh</strong> to pull your directors’ events.') + '</div>';
         return;
       }
 
       container.innerHTML = filtered.map((e, idx) => {
-        const teams = rtParseTeams(e.teams_placed);
-        const revenue = rtParseMoney(e.total_due);
-        const color = RT_REGION_COLORS[e.region] || '#6b7280';
-        const entries = entryMap[e.event_id] || entryMap[e.event_name] || [];
-
-        const entryRows = entries.length > 0 ? entries.map(r => `
+        const teams = teamsOf(e);
+        const approved = e.team_approved_count || 0;
+        const sportIcon = ((typeof eventSport === 'function') ? eventSport(e) : 'baseball') === 'fastpitch' ? '🥎' : '⚾';
+        const st = (typeof eventState === 'function') ? eventState(e) : '';
+        const divs = divList(e);
+        const divRows = divs.length > 0 ? divs.map(d => `
           <tr style="border-bottom:1px solid var(--border-light);">
-            <td style="padding:6px 8px;color:var(--warning);font-size:13px;">${r.entry_date||''}</td>
-            <td style="padding:6px 8px;font-size:13px;">${r.payment_date||''}</td>
-            <td style="padding:6px 8px;font-weight:500;font-size:13px;">${r.team_name||''}</td>
-            <td style="padding:6px 8px;color:var(--blue-bright);font-size:13px;">${r.division||''}</td>
-            <td style="padding:6px 8px;font-size:13px;">${r.team_num ? '#'+r.team_num : ''}</td>
-            <td style="padding:6px 8px;font-size:13px;color:${(r.status||'').includes('Approved')?'var(--success)':'var(--warning)'};">${r.status||''}</td>
+            <td style="padding:6px 8px;font-weight:500;font-size:13px;">${d.name||d.cls||'Division'}</td>
+            <td style="padding:6px 8px;font-size:13px;color:var(--success);">${d.entered||0}${d.max?(' / '+d.max):''} teams</td>
+            <td style="padding:6px 8px;font-size:13px;color:var(--text-secondary);">${d.fee?('$'+d.fee):''}</td>
+            <td style="padding:6px 8px;font-size:13px;color:var(--text-muted);">${d.format||''}</td>
+            <td style="padding:6px 8px;font-size:13px;color:var(--text-muted);">${d.lastEntry?('entry by '+d.lastEntry):''}</td>
           </tr>
-        `).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;font-size:13px;">${teams > 0 ? teams+' teams registered' : 'No registrations yet'}</td></tr>`;
+        `).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;font-size:13px;">${teams>0?(teams+' teams registered'):'No registrations yet'}</td></tr>`;
 
         return `
         <div style="background:var(--navy-light);border-radius:var(--radius-sm);overflow:hidden;border:1px solid var(--border-light);">
           <div onclick="rtToggle(${idx})" style="display:flex;align-items:center;padding:12px 16px;cursor:pointer;gap:12px;transition:background 0.15s;" onmouseover="this.style.background='var(--navy-mid)'" onmouseout="this.style.background='transparent'">
             <span id="rtArrow-${idx}" style="font-size:11px;color:var(--text-muted);transition:transform 0.2s;min-width:14px;">&#9654;</span>
-            <span style="background:${color};color:white;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;min-width:36px;text-align:center;">${e.region||'?'}</span>
-            <span style="color:var(--text-muted);font-size:12px;min-width:60px;">#${e.event_id||''}</span>
-            <span style="font-weight:600;flex:1;">${e.event_name||'Unnamed'}</span>
+            <span style="font-size:18px;min-width:22px;text-align:center;">${sportIcon}</span>
+            ${st?`<span style="background:var(--navy);border:1px solid var(--border);color:var(--text-secondary);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;min-width:32px;text-align:center;">${st}</span>`:''}
+            <span style="font-weight:600;flex:1;min-width:0;">${e.name||e.event_name||'Unnamed'}</span>
             <span style="color:var(--text-muted);font-size:13px;min-width:90px;">${e.start_date||''}</span>
-            <span style="color:var(--text-secondary);font-size:13px;min-width:120px;">${e.director||''}</span>
-            <span style="font-weight:700;color:var(--success);min-width:60px;text-align:right;">${teams} teams</span>
-            <span style="font-weight:600;color:var(--success);min-width:80px;text-align:right;">${revenue ? '$'+revenue.toLocaleString() : ''}</span>
+            <span style="color:var(--text-secondary);font-size:13px;min-width:120px;">${e.director_name||''}</span>
+            <span style="font-weight:700;color:var(--success);min-width:70px;text-align:right;">${teams} teams</span>
           </div>
           <div id="rtBody-${idx}" style="display:none;padding:0 16px 12px;">
-            <div style="padding:6px 0;color:var(--text-muted);font-size:12px;">📍 ${e.location||''}, ${e.state||''} · ${e.stature||''} · ${e.divisions_filled||''} divisions</div>
+            <div style="padding:6px 0;color:var(--text-muted);font-size:12px;">📍 ${e.venue||'—'} · ${approved} approved · ${divs.length} division${divs.length===1?'':'s'}</div>
             <table style="width:100%;border-collapse:collapse;">
               <thead><tr style="border-bottom:1px solid var(--border);">
-                <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted);text-transform:uppercase;">Entry Date</th>
-                <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted);text-transform:uppercase;">Payment</th>
-                <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted);text-transform:uppercase;">Team</th>
                 <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted);text-transform:uppercase;">Division</th>
-                <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted);text-transform:uppercase;">#</th>
-                <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted);text-transform:uppercase;">Status</th>
+                <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted);text-transform:uppercase;">Teams</th>
+                <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted);text-transform:uppercase;">Entry Fee</th>
+                <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted);text-transform:uppercase;">Format</th>
+                <th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--text-muted);text-transform:uppercase;">Deadline</th>
               </tr></thead>
-              <tbody>${entryRows}</tbody>
+              <tbody>${divRows}</tbody>
             </table>
           </div>
         </div>`;
@@ -11106,7 +11079,6 @@ async function addNewUser() {
     }
 
     async function rtForceRefresh() {
-      document.getElementById('rtLastPoll').textContent = 'Syncing...';
       await rtLoadData();
     }
 
