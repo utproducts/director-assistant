@@ -3455,29 +3455,44 @@ This is a one-time submission — your link will be used for all events this sea
         <div class="page-header">
           <div>
             <h1>Settings</h1>
-            <p>Configure your AI assistant</p>
+            <p>Your connections & platform info</p>
           </div>
         </div>
-        <div class="card">
-          <div class="card-header"><h3>AI Assistant Persona</h3></div>
+
+        <!-- Director Center connection -->
+        <div class="card" style="margin-bottom:20px;">
+          <div class="card-header"><h3>🔗 Director Center Connection</h3></div>
           <div class="card-body">
-            <div class="form-group">
-              <label>Bot Personality</label>
-              <textarea id="settingsPersona" style="width:100%; min-height:80px; padding:12px; background:var(--navy); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-primary); font-family:'DM Sans',sans-serif; font-size:14px; resize:vertical;"></textarea>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px; line-height:1.5;">Connects your USSSA Director Center so the app can pull registered teams & coach contacts into every event and your CRM.</p>
+            <div id="setDcStatus" style="font-size:13px; margin-bottom:12px;">Checking connection…</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="evtConnectDCModal()">🔗 Connect / Reconnect</button>
+              <button class="btn btn-secondary btn-sm" onclick="syncAllTeams()">⚡ Sync All Teams Now</button>
             </div>
-            <div class="form-group">
-              <label>Sign-off Message</label>
-              <input type="text" id="settingsSignoff" style="width:100%">
+          </div>
+        </div>
+
+        <!-- Automatic syncing -->
+        <div class="card" style="margin-bottom:20px;">
+          <div class="card-header"><h3>🔄 Automatic Syncing</h3></div>
+          <div class="card-body">
+            <div style="font-size:13px; color:var(--text-secondary); line-height:1.7;">
+              • <strong>Events</strong> refresh automatically every day from USSSA.<br>
+              • <strong>Teams & coach contacts</strong> sync every day while the Director Center is connected.<br>
+              • Your USSSA session expires periodically — when it does, the CRM header flags it and you reconnect once (above).
             </div>
-            <div class="form-group">
-              <label>Website URLs <span style="color:var(--text-muted); font-weight:400; font-size:12px">(one per line — your personal site + state site)</span></label>
-              <textarea id="settingsWebsite" placeholder="https://flbaseball.usssa.com&#10;https://mybaseballtournaments.com" style="width:100%; min-height:60px; padding:12px; background:var(--navy); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-primary); font-family:'Space Mono',monospace; font-size:13px; resize:vertical;"></textarea>
+          </div>
+        </div>
+
+        <!-- About -->
+        <div class="card">
+          <div class="card-header"><h3>About</h3></div>
+          <div class="card-body">
+            <div style="font-size:13px; color:var(--text-secondary); line-height:1.8;">
+              <div><span style="color:var(--text-muted);">Organization:</span> <strong>USSSA Florida</strong></div>
+              <div><span style="color:var(--text-muted);">Directors synced:</span> Scott Rutherford, Roger Miller, Darrell Hannaseck, Maria Hannaseck, Sebastian Hassett, Chris Stiegler</div>
+              <div><span style="color:var(--text-muted);">Data source:</span> USSSA official API + Director Center</div>
             </div>
-            <div class="form-group">
-              <label>Forwarding Phone</label>
-              <input type="tel" id="settingsForwardPhone" style="width:100%">
-            </div>
-            <button class="btn btn-blue btn-sm" onclick="saveSettings()">Save Changes</button>
           </div>
         </div>
       </div>
@@ -7306,32 +7321,23 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
 
     // ===== SETTINGS =====
     async function loadSettings() {
-      if (!currentDirector) return;
-      document.getElementById('settingsPersona').value = currentDirector.bot_persona || '';
-      document.getElementById('settingsSignoff').value = currentDirector.signoff_message || '';
-      document.getElementById('settingsWebsite').value = currentDirector.website_url || '';
-      document.getElementById('settingsForwardPhone').value = currentDirector.forwarding_phone || '';
-    }
-
-    async function saveSettings() {
-      if (!currentDirector) return;
-      const { error } = await sb
-        .from('directors')
-        .update({
-          bot_persona: document.getElementById('settingsPersona').value,
-          signoff_message: document.getElementById('settingsSignoff').value,
-          website_url: document.getElementById('settingsWebsite').value,
-          forwarding_phone: document.getElementById('settingsForwardPhone').value
-        })
-        .eq('id', currentDirector.id);
-
-      showToast(error ? '❌ Error saving' : '✅ Settings saved!');
-      if (!error) {
-        currentDirector.bot_persona = document.getElementById('settingsPersona').value;
-        currentDirector.signoff_message = document.getElementById('settingsSignoff').value;
-        currentDirector.website_url = document.getElementById('settingsWebsite').value;
-        currentDirector.forwarding_phone = document.getElementById('settingsForwardPhone').value;
-      }
+      const el = document.getElementById('setDcStatus');
+      if (!el) return;
+      try {
+        const [st, sync] = await Promise.all([
+          fetch(API_BASE + '/api/dc/status').then(r => r.json()).catch(() => ({})),
+          fetch(API_BASE + '/api/ec/team-sync-status').then(r => r.json()).catch(() => ({})),
+        ]);
+        const lr = (sync && sync.lastRun) || null;
+        if (st && st.connected) {
+          let line = '<span style="color:#2ecc71; font-weight:600;">● Connected</span>';
+          if (lr && lr.sessionExpired) line = '<span style="color:#f59e0b; font-weight:600;">⚠ Session expired — reconnect below.</span>';
+          else if (lr && lr.at) line += ' · last team sync ' + new Date(lr.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' (' + (lr.teams || 0) + ' teams, ' + (lr.events || 0) + ' events)';
+          el.innerHTML = line;
+        } else {
+          el.innerHTML = '<span style="color:var(--text-muted);">Not connected — click Connect to link your Director Center.</span>';
+        }
+      } catch (e) { el.textContent = 'Could not check connection.'; }
     }
 
     // ===== NAVIGATION =====
@@ -7360,6 +7366,7 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
         if (typeof loadCampaignsList === 'function') loadCampaignsList();
         if (typeof crmShowSyncStatus === 'function') crmShowSyncStatus();
       }
+      if (page === 'settings' && typeof loadSettings === 'function') loadSettings();
       // Load Email data
       if (page === 'email-builder' && typeof loadEmailCampaigns === 'function') {
         loadEmailCampaigns();
