@@ -9491,12 +9491,14 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
       
       // ─── OVERVIEW TAB ────────────────────────────
       if (currentEventTab === 'overview') {
-        content.innerHTML = 
+        const divCount = Array.isArray(event.divisions_json) ? event.divisions_json.length : 0;
+        const eventPublicUrl = API_BASE + '/e/' + eventId;
+        content.innerHTML =
           '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:12px; margin-bottom:20px;">' +
-            '<div style="background:var(--navy-light); padding:16px; border-radius:var(--radius-sm); text-align:center;"><div style="font-size:24px; font-weight:700;">' + games + '</div><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Games</div></div>' +
-            '<div style="background:var(--navy-light); padding:16px; border-radius:var(--radius-sm); text-align:center;"><div style="font-size:24px; font-weight:700;">' + (teams?.length || 0) + '</div><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Teams</div></div>' +
-            '<div style="background:var(--navy-light); padding:16px; border-radius:var(--radius-sm); text-align:center;"><div style="font-size:24px; font-weight:700; color:var(--success);">$' + amount + '</div><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Invoice</div></div>' +
-            '<div style="background:var(--navy-light); padding:16px; border-radius:var(--radius-sm); text-align:center;"><div style="font-size:13px; font-weight:600; color:' + (event.invoice_status === 'paid' ? 'var(--success)' : 'var(--warning)') + '; text-transform:uppercase;">' + (event.invoice_status || 'pending') + '</div><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Status</div></div>' +
+            '<div style="background:var(--navy-light); padding:16px; border-radius:var(--radius-sm); text-align:center;"><div style="font-size:24px; font-weight:700;">' + (event.team_count || 0) + '</div><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Teams Entered</div></div>' +
+            '<div style="background:var(--navy-light); padding:16px; border-radius:var(--radius-sm); text-align:center;"><div style="font-size:24px; font-weight:700; color:var(--success);">' + (event.team_approved_count || 0) + '</div><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Approved</div></div>' +
+            '<div style="background:var(--navy-light); padding:16px; border-radius:var(--radius-sm); text-align:center;"><div style="font-size:24px; font-weight:700;">' + divCount + '</div><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Divisions</div></div>' +
+            '<div style="background:var(--navy-light); padding:16px; border-radius:var(--radius-sm); text-align:center;"><div style="font-size:13px; font-weight:600; text-transform:uppercase; color:var(--blue-bright);">' + (event.sport || 'baseball') + '</div><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Sport</div></div>' +
           '</div>' +
           '<div style="margin-bottom:20px;">' +
             '<div style="font-size:13px; color:var(--text-muted); margin-bottom:4px;">📅 ' + (event.start_date || '') + ' to ' + (event.end_date || '') + '</div>' +
@@ -9504,18 +9506,35 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
             '<div style="font-size:13px; color:var(--text-muted); margin-bottom:4px;">⚾ ' + (event.age_groups?.join(', ') || 'N/A') + '</div>' +
             (event.director_name ? '<div style="font-size:13px; color:var(--text-muted); margin-bottom:4px;">👤 ' + event.director_name + (event.director_email ? ' (' + event.director_email + ')' : '') + '</div>' : '') +
           '</div>' +
-          '<div style="margin-bottom:20px;"><h4 style="font-size:14px; font-weight:600; margin-bottom:8px;">Teams (' + (teams?.length || 0) + ')</h4>' +
-            (teams && teams.length > 0 ?
-              '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:12px; font-size:13px; max-height:200px; overflow-y:auto;">' +
-                teams.map(function(t) { return '<div style="margin-bottom:4px;">' + (t.team && t.team.team_name ? t.team.team_name : 'Pending...') + ' <span style="color:var(--text-muted);">(' + t.age_group + ')</span></div>'; }).join('') +
-              '</div>' : '<div style="color:var(--text-muted); font-size:13px;">No teams linked yet. Teams auto-link when Stats Sync runs.</div>') +
+          // ── Public page ──
+          '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">' +
+              '<div><div style="font-weight:700; font-size:14px;">🔗 Public Event Page</div><div style="font-size:12px; color:var(--text-muted);">Shareable page for coaches & families — venue, divisions & live updates.</div></div>' +
+              '<div style="display:flex; gap:8px;">' +
+                '<a href="' + eventPublicUrl + '" target="_blank" class="btn btn-primary btn-sm" style="text-decoration:none;">Open →</a>' +
+                '<button class="btn btn-secondary btn-sm" onclick="evtCopyPublicLink(\'' + eventPublicUrl + '\')">📋 Copy Link</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          // ── Updates & Alerts ──
+          '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
+            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">📣 Updates & Alerts</div>' +
+            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Post weather, delays or info — appears on the public page instantly.</div>' +
+            '<div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">' +
+              '<select id="evtAnnType" style="padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+                '<option value="info">ℹ️ Info</option><option value="weather">🌧 Weather</option><option value="delay">⏱ Delay</option><option value="schedule">📅 Schedule</option><option value="cancel">⛔ Cancellation</option>' +
+              '</select>' +
+              '<input type="text" id="evtAnnMsg" placeholder="e.g. Rain delay — fields reopen at 2:00 PM" style="flex:1; min-width:200px; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;" onkeydown="if(event.key===\'Enter\')evtPostAnnouncement(\'' + eventId + '\')">' +
+              '<button class="btn btn-primary btn-sm" onclick="evtPostAnnouncement(\'' + eventId + '\')">Post</button>' +
+            '</div>' +
+            '<div id="evtAnnList" style="margin-top:6px;"><div style="font-size:12px; color:var(--text-muted);">Loading updates…</div></div>' +
           '</div>' +
           '<div style="display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:16px;">' +
             '<button class="btn btn-primary btn-sm" onclick="closeEventDetail(); showCreateEventModal(\'' + eventId + '\')">✏️ Edit Event</button>' +
-            '<a href="' + publicUrl + '" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration:none;">📊 View Live Stats →</a>' +
             '<button onclick="event.stopPropagation(); deleteEventConfirm(\'' + eventId + '\')" style="background:none; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 8px; cursor:pointer; color:var(--text-muted); font-size:12px;" title="Delete event">🗑</button>' +
           '</div>';
-          
+        evtLoadAnnouncements(eventId);
+
       // ─── EMBED & SHARE TAB ───────────────────────
       } else if (currentEventTab === 'embed') {
         var iframeCode = '<iframe src="' + publicUrl + '" width="100%" height="900" frameborder="0" style="border:none; border-radius:12px;"></iframe>';
@@ -10210,6 +10229,66 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
       await sb.from('ec_events').update({ invoice_status: 'paid' }).eq('id', eventId);
       closeEventDetail();
       loadECEvents();
+    }
+
+    // ===== Event announcements / alerts (publish to the public event page) =====
+    const EVT_ANN_TAG = { info:'ℹ️ Info', weather:'🌧 Weather', delay:'⏱ Delay', schedule:'📅 Schedule', cancel:'⛔ Cancel' };
+    const EVT_ANN_COLOR = { info:'var(--blue-bright)', weather:'var(--warning)', delay:'var(--warning)', schedule:'var(--success)', cancel:'var(--danger)' };
+
+    function evtCopyPublicLink(url) {
+      navigator.clipboard.writeText(url).then(
+        () => { if (typeof showToast === 'function') showToast('📋 Public link copied'); },
+        () => prompt('Copy this link:', url)
+      );
+    }
+
+    async function evtLoadAnnouncements(eventId) {
+      const list = document.getElementById('evtAnnList');
+      if (!list) return;
+      try {
+        const resp = await fetch(API_BASE + '/api/ec/announcements?event_id=' + encodeURIComponent(eventId));
+        const anns = await resp.json();
+        if (!Array.isArray(anns) || !anns.length) {
+          list.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">No updates posted yet.</div>';
+          return;
+        }
+        list.innerHTML = anns.map(a => {
+          const t = (a.type || 'info').toLowerCase();
+          const color = EVT_ANN_COLOR[t] || 'var(--blue-bright)';
+          return '<div style="border-left:3px solid ' + color + '; background:var(--navy); border-radius:6px; padding:8px 10px; margin-bottom:6px; display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">' +
+            '<div><div style="font-size:11px; color:' + color + '; font-weight:700;">' + (EVT_ANN_TAG[t] || t) + ' · ' + new Date(a.created_at).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + '</div>' +
+            '<div style="font-size:13px; margin-top:2px;">' + (a.message || '') + '</div></div>' +
+            '<button onclick="evtDeleteAnnouncement(\'' + a.id + '\',\'' + eventId + '\')" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:14px;" title="Delete">✕</button>' +
+          '</div>';
+        }).join('');
+      } catch (err) {
+        list.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">Could not load updates.</div>';
+      }
+    }
+
+    async function evtPostAnnouncement(eventId) {
+      const msgEl = document.getElementById('evtAnnMsg');
+      const typeEl = document.getElementById('evtAnnType');
+      const message = (msgEl?.value || '').trim();
+      if (!message) { if (typeof showToast === 'function') showToast('❌ Enter a message'); return; }
+      try {
+        const resp = await fetch(API_BASE + '/api/ec/announcements', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event_id: eventId, message, type: typeEl?.value || 'info' })
+        });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        msgEl.value = '';
+        if (typeof showToast === 'function') showToast('📣 Update posted to public page');
+        evtLoadAnnouncements(eventId);
+      } catch (err) { if (typeof showToast === 'function') showToast('❌ ' + err.message); }
+    }
+
+    async function evtDeleteAnnouncement(id, eventId) {
+      if (!confirm('Delete this update?')) return;
+      try {
+        await fetch(API_BASE + '/api/ec/announcements/' + id, { method: 'DELETE' });
+        evtLoadAnnouncements(eventId);
+      } catch (err) {}
     }
     
     function deleteEventConfirm(eventId) {
