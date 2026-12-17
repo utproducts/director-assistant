@@ -9516,14 +9516,17 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
       document.getElementById('detailEventName').textContent = event.name || event.event_name || 'Event';
       document.getElementById('eventDetailModal').style.display = 'flex';
       
-      // Reset tabs
+      // Reset tabs — only Overview is used in this build; hide every other tab (GC-era)
       document.querySelectorAll('#eventDetailTabs button').forEach(b => {
-        b.style.borderBottomColor = 'transparent';
-        b.style.color = 'var(--text-muted)';
+        if (b.id === 'evtTab-overview') {
+          b.style.display = '';
+          b.style.borderBottomColor = 'var(--red)';
+          b.style.color = 'var(--text-primary)';
+        } else {
+          b.style.display = 'none';
+        }
       });
-      document.getElementById('evtTab-overview').style.borderBottomColor = 'var(--red)';
-      document.getElementById('evtTab-overview').style.color = 'var(--text-primary)';
-      
+      currentEventTab = 'overview';
       renderEventTab();
     }
     
