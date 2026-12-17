@@ -9585,13 +9585,17 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
           // ── Game Schedule → per-team guides ──
           '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
             '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">📅 Game Schedule → Team Guides</div>' +
-            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Paste the USSSA schedule (any format). AI turns it into per-team guides on the public hub — each team sees their games, times, fields & opponents.</div>' +
-            '<div id="evtSchedStatus" style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">' + ((Array.isArray(event.schedule_json) && event.schedule_json.length) ? ('✅ ' + event.schedule_json.length + ' games loaded · ' + (new Set(event.schedule_json.flatMap(function(g){return [g.home,g.away];}).filter(Boolean)).size) + ' teams') : 'No schedule imported yet.') + '</div>' +
-            '<textarea id="evtSchedRaw" rows="6" placeholder="Paste schedule here — e.g.\nSat 11/14  10:30 AM  Field 30  10U Pool A  Cowgirls vs Phoenix\n..." style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; font-family:ui-monospace,monospace; resize:vertical;"></textarea>' +
-            '<div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">' +
-              '<button class="btn btn-primary btn-sm" id="evtSchedBtn" onclick="evtImportSchedule(\'' + eventId + '\')">✨ Import with AI</button>' +
+            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Pull the schedule straight from USSSA, or paste it. Either way it becomes per-team guides on the public hub — each team sees their games, times, fields & opponents.</div>' +
+            '<div id="evtSchedStatus" style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">' + ((Array.isArray(event.schedule_json) && event.schedule_json.length) ? ('✅ ' + event.schedule_json.length + ' games loaded · ' + (new Set(event.schedule_json.flatMap(function(g){return [g.home,g.away];}).filter(Boolean)).size) + ' teams') : 'No schedule imported yet.') + '</div>' +
+            '<div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center;">' +
+              '<button class="btn btn-primary btn-sm" id="evtAutoBtn" onclick="evtAutoSchedule(\'' + eventId + '\')">⚡ Auto-pull from USSSA</button>' +
               (Array.isArray(event.schedule_json) && event.schedule_json.length ? '<button class="btn btn-secondary btn-sm" onclick="evtClearSchedule(\'' + eventId + '\')">Clear schedule</button>' : '') +
+              '<span style="font-size:11px; color:var(--text-muted);">USSSA posts schedules close to game time.</span>' +
             '</div>' +
+            '<details style="margin-top:4px;"><summary style="cursor:pointer; font-size:12px; color:var(--text-muted);">or paste manually</summary>' +
+              '<textarea id="evtSchedRaw" rows="6" placeholder="Paste schedule here — e.g.\nSat 11/14  10:30 AM  Field 30  10U Pool A  Cowgirls vs Phoenix" style="width:100%; margin-top:8px; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; font-family:ui-monospace,monospace; resize:vertical;"></textarea>' +
+              '<button class="btn btn-secondary btn-sm" id="evtSchedBtn" style="margin-top:8px;" onclick="evtImportSchedule(\'' + eventId + '\')">✨ Import pasted schedule</button>' +
+            '</details>' +
           '</div>' +
           '<div style="display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:16px;">' +
             '<button class="btn btn-primary btn-sm" onclick="closeEventDetail(); showCreateEventModal(\'' + eventId + '\')">✏️ Edit Event</button>' +
@@ -10353,6 +10357,34 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         await fetch(API_BASE + '/api/ec/announcements/' + id, { method: 'DELETE' });
         evtLoadAnnouncements(eventId);
       } catch (err) {}
+    }
+
+    async function evtAutoSchedule(eventId) {
+      const btn = document.getElementById('evtAutoBtn');
+      const orig = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = '⚡ Pulling…'; }
+      const status = document.getElementById('evtSchedStatus');
+      try {
+        const resp = await fetch(API_BASE + '/api/ec/schedule/auto', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_id: eventId })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Pull failed');
+        if (!data.released) {
+          if (status) status.textContent = '⏳ USSSA hasn’t posted this schedule yet (it publishes close to game time).';
+          if (typeof showToast === 'function') showToast('⏳ Schedule not posted by USSSA yet');
+          return;
+        }
+        if (status) status.textContent = '✅ ' + data.count + ' games loaded · ' + data.teams + ' teams';
+        if (currentEventDetail && currentEventDetail.event) {
+          const { data: refreshed } = await sb.from('ec_events').select('schedule_json').eq('id', eventId).single();
+          if (refreshed) currentEventDetail.event.schedule_json = refreshed.schedule_json;
+        }
+        if (typeof showToast === 'function') showToast('📅 Schedule pulled — team guides are live');
+        renderEventTab();
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('❌ ' + err.message);
+      } finally { if (btn) { btn.disabled = false; btn.textContent = orig; } }
     }
 
     async function evtImportSchedule(eventId) {
