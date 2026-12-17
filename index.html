@@ -1260,6 +1260,8 @@
       #eventGcActions > div { flex-direction: column; }
       #eventGcActions > div .btn { width: 100%; }
     }
+    /* This build uses only the Overview tab in event detail — hide all legacy GC-era tabs */
+    #eventDetailTabs button:not(#evtTab-overview) { display: none !important; }
   </style>
 </head>
 <body>
