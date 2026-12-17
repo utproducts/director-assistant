@@ -9597,11 +9597,23 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
               '<button class="btn btn-secondary btn-sm" id="evtSchedBtn" style="margin-top:8px;" onclick="evtImportSchedule(\'' + eventId + '\')">✨ Import pasted schedule</button>' +
             '</details>' +
           '</div>' +
+          // ── Registered Teams & Coaches (Director Center) ──
+          '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
+            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">👥 Registered Teams & Coaches</div>' +
+            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Pulls each registered team with coach name, email & phone from your Director Center — into this event and your CRM.</div>' +
+            '<div id="evtTeamsStatus" style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">' + ((Array.isArray(event.teams_json) && event.teams_json.length) ? ('✅ ' + event.teams_json.length + ' teams loaded') : 'No teams pulled yet.') + '</div>' +
+            '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+              '<button class="btn btn-primary btn-sm" id="evtTeamsBtn" onclick="evtSyncTeams(\'' + eventId + '\')">⚡ Pull Teams from USSSA</button>' +
+              '<button class="btn btn-secondary btn-sm" onclick="evtConnectDCModal()">🔗 Connect Director Center</button>' +
+            '</div>' +
+            '<div id="evtTeamsList" style="margin-top:12px;"></div>' +
+          '</div>' +
           '<div style="display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:16px;">' +
             '<button class="btn btn-primary btn-sm" onclick="closeEventDetail(); showCreateEventModal(\'' + eventId + '\')">✏️ Edit Event</button>' +
             '<button onclick="event.stopPropagation(); deleteEventConfirm(\'' + eventId + '\')" style="background:none; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 8px; cursor:pointer; color:var(--text-muted); font-size:12px;" title="Delete event">🗑</button>' +
           '</div>';
         evtLoadAnnouncements(eventId);
+        evtRenderTeams(event.teams_json);
 
       // ─── EMBED & SHARE TAB ───────────────────────
       } else if (currentEventTab === 'embed') {
@@ -10357,6 +10369,88 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         await fetch(API_BASE + '/api/ec/announcements/' + id, { method: 'DELETE' });
         evtLoadAnnouncements(eventId);
       } catch (err) {}
+    }
+
+    function evtRenderTeams(teams) {
+      const el = document.getElementById('evtTeamsList');
+      if (!el) return;
+      if (!Array.isArray(teams) || !teams.length) { el.innerHTML = ''; return; }
+      el.innerHTML = '<div style="max-height:320px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">' +
+        '<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr style="text-align:left; color:var(--text-muted);">' +
+        '<th style="padding:7px 10px;">Team</th><th style="padding:7px 8px;">Coach</th><th style="padding:7px 8px;">Email</th><th style="padding:7px 8px;">Phone</th><th style="padding:7px 8px;">Status</th>' +
+        '</tr></thead><tbody>' +
+        teams.map(t => '<tr style="border-top:1px solid var(--border);">' +
+          '<td style="padding:7px 10px; font-weight:600;">' + (t.team_name || '-') + (t.state ? ' <span style="color:var(--text-muted); font-weight:400;">' + t.state + '</span>' : '') + '</td>' +
+          '<td style="padding:7px 8px;">' + (t.manager_name || '-') + '</td>' +
+          '<td style="padding:7px 8px;">' + (t.email ? '<a href="mailto:' + t.email + '" style="color:var(--blue-bright);">' + t.email + '</a>' : '-') + '</td>' +
+          '<td style="padding:7px 8px; color:var(--text-secondary);">' + (t.manager_phone || '-') + '</td>' +
+          '<td style="padding:7px 8px; color:var(--text-muted);">' + (t.payment_status || t.roster_status || '') + '</td>' +
+        '</tr>').join('') + '</tbody></table></div>';
+    }
+
+    async function evtSyncTeams(eventId) {
+      const btn = document.getElementById('evtTeamsBtn');
+      const orig = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = '⚡ Pulling…'; }
+      const status = document.getElementById('evtTeamsStatus');
+      try {
+        const resp = await fetch(API_BASE + '/api/ec/sync-teams', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_id: eventId })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Sync failed');
+        if (!data.teams) {
+          if (status) status.textContent = data.message || 'No teams found.';
+          if (typeof showToast === 'function') showToast('⚠️ ' + (data.message || 'No teams found'));
+          return;
+        }
+        if (status) status.textContent = '✅ ' + data.teams + ' teams loaded · ' + (data.crmAdded || 0) + ' added to CRM, ' + (data.crmUpdated || 0) + ' updated';
+        const { data: refreshed } = await sb.from('ec_events').select('teams_json').eq('id', eventId).single();
+        if (refreshed) { if (currentEventDetail && currentEventDetail.event) currentEventDetail.event.teams_json = refreshed.teams_json; evtRenderTeams(refreshed.teams_json); }
+        if (typeof showToast === 'function') showToast('👥 ' + data.teams + ' teams + coaches pulled in');
+      } catch (err) {
+        if (/Connect the Director Center/i.test(err.message)) { evtConnectDCModal(); }
+        if (typeof showToast === 'function') showToast('❌ ' + err.message);
+      } finally { if (btn) { btn.disabled = false; btn.textContent = orig; } }
+    }
+
+    function evtConnectDCModal() {
+      const overlay = document.createElement('div');
+      overlay.id = 'dcModal';
+      overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px;';
+      overlay.innerHTML = '<div style="background:var(--navy-light); border:1px solid var(--border); border-radius:12px; padding:24px; width:560px; max-width:100%;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><h3 style="margin:0;">🔗 Connect Director Center</h3>' +
+        '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'dcModal\').remove()">✕</button></div>' +
+        '<p style="font-size:13px; color:var(--text-muted); margin-bottom:12px; line-height:1.5;">This lets the app pull your registered teams & coach contacts. Your session is used only to read your own team data.</p>' +
+        '<ol style="font-size:13px; color:var(--text-secondary); line-height:1.9; padding-left:20px; margin-bottom:12px;">' +
+          '<li>Log into <a href="https://dc.usssa.com" target="_blank" style="color:var(--blue-bright);">dc.usssa.com</a></li>' +
+          '<li>Open the browser console (press <strong>F12</strong> → Console)</li>' +
+          '<li>Type <code style="background:var(--navy); padding:2px 6px; border-radius:4px;">copy(document.cookie)</code> and press Enter</li>' +
+          '<li>Paste it below</li>' +
+        '</ol>' +
+        '<textarea id="dcCookieInput" placeholder="Paste your Director Center cookie here…" style="width:100%; height:90px; padding:10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-family:ui-monospace,monospace; font-size:12px;"></textarea>' +
+        '<div id="dcModalResult" style="font-size:12px; margin-top:8px; min-height:16px;"></div>' +
+        '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">' +
+          '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'dcModal\').remove()">Cancel</button>' +
+          '<button class="btn btn-primary btn-sm" onclick="evtSaveDC()">Save & Connect</button>' +
+        '</div></div>';
+      document.body.appendChild(overlay);
+    }
+
+    async function evtSaveDC() {
+      const cookie = (document.getElementById('dcCookieInput')?.value || '').trim();
+      const result = document.getElementById('dcModalResult');
+      if (!cookie) { if (result) result.innerHTML = '<span style="color:#e74c3c;">Paste your cookie first.</span>'; return; }
+      if (result) result.innerHTML = 'Connecting…';
+      try {
+        const resp = await fetch(API_BASE + '/api/dc/connect', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cookie })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Connect failed');
+        if (result) result.innerHTML = data.verified ? '<span style="color:#2ecc71;">✅ Connected! You can pull teams now.</span>' : '<span style="color:#f59e0b;">Saved, but could not verify — if Pull Teams fails, reconnect.</span>';
+        setTimeout(() => { const m = document.getElementById('dcModal'); if (m) m.remove(); }, 1600);
+      } catch (err) { if (result) result.innerHTML = '<span style="color:#e74c3c;">' + err.message + '</span>'; }
     }
 
     async function evtAutoSchedule(eventId) {
