@@ -5554,7 +5554,8 @@ function showPlayerHistory(id) {
         const email = (e.director_email || '').trim().toLowerCase();
         const phone = (e.director_phone || '').trim();
         if (!name && !email) return;
-        const key = email || name.toLowerCase();
+        // De-dupe by person: prefer normalized name (so an email-less event merges into the same director)
+        const key = name ? name.toLowerCase().replace(/\s+/g, ' ') : email;
         if (!map.has(key)) map.set(key, { name: name || email, email: e.director_email || '', phone, events: [], states: new Set(), sports: new Set() });
         const c = map.get(key);
         if (!c.name && name) c.name = name;
