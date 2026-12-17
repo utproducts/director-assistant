@@ -8575,7 +8575,11 @@ async function saveBcastTemplate() {
           complete: 'var(--text-muted)',
           archived: '#6b7280'
         };
-        const statusColor = statusColors[e.status] || 'var(--text-muted)';
+        // Date-derived status (matches the dashboard): Live / Upcoming / Past
+        const _isLive = e.start_date && e.end_date && e.start_date <= today && e.end_date >= today;
+        const _isPast = (e.end_date || e.start_date || '9999') < today;
+        const statusLabel = _isLive ? 'LIVE' : (_isPast ? 'PAST' : 'UPCOMING');
+        const statusColor = _isLive ? 'var(--danger)' : (_isPast ? 'var(--text-muted)' : 'var(--blue-bright)');
         const counts = teamCountsByEvent[e.id] || { total: 0, linked: 0 };
         const missing = counts.total - counts.linked;
         const allLinked = counts.total > 0 && missing === 0;
@@ -8604,7 +8608,7 @@ async function saveBcastTemplate() {
               '<div style="font-size:18px; font-weight:700;">' + counts.total + '</div>' +
               '<div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px;">Teams</div>' +
             '</div>' : '') +
-            '<span style="padding:4px 10px; border-radius:12px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; color:' + statusColor + '; background:' + statusColor + '15;">' + (e.status || 'setup') + '</span>' +
+            '<span style="padding:4px 10px; border-radius:12px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; color:' + statusColor + '; background:' + statusColor + '15;">' + statusLabel + '</span>' +
             '<button onclick="event.stopPropagation(); deleteEventConfirm(\'' + e.id + '\')" style="background:none; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 8px; cursor:pointer; color:var(--text-muted); font-size:12px;" title="Delete event">🗑</button>' +
           '</div>' +
         '</div>';
