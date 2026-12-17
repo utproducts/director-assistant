@@ -3993,14 +3993,20 @@ This is a one-time submission — your link will be used for all events this sea
         var ages = (e.age_groups && e.age_groups.length) ? e.age_groups.join(', ') : '';
         var sportIcon = eventSport(e) === 'fastpitch' ? '🥎' : '⚾';
         var dir = e.director_name || '';
+        var avatar = e.logo_url
+          ? '<img src="' + String(e.logo_url).replace(/"/g,'&quot;') + '" alt="" style="width:48px; height:48px; flex-shrink:0; border-radius:10px; object-fit:cover; background:#fff; border:1px solid var(--border);" onerror="this.outerHTML=\'<div style=&quot;width:48px;height:48px;flex-shrink:0;border-radius:10px;background:var(--navy);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:24px;&quot;>' + sportIcon + '</div>\'">'
+          : '<div style="width:48px; height:48px; flex-shrink:0; border-radius:10px; background:var(--navy); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:24px;">' + sportIcon + '</div>';
         return '<div onclick="switchPage(\'event-central\', document.querySelector(\'[onclick*=event-central]\'))" style="background:var(--navy-light); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:10px; cursor:pointer; transition:border-color .2s;" onmouseover="this.style.borderColor=\'var(--blue-bright)\'" onmouseout="this.style.borderColor=\'var(--border)\'">' +
           '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">' +
-            '<div style="min-width:0;">' +
+            '<div style="display:flex; gap:12px; min-width:0;">' +
+              avatar +
+              '<div style="min-width:0;">' +
               '<div style="font-size:16px; font-weight:700;">' + (e.name || e.event_name || 'Untitled') + '</div>' +
               '<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">📅 ' + (e.start_date || '') + ' → ' + (e.end_date || '') + '</div>' +
               '<div style="font-size:12px; color:var(--text-muted);">📍 ' + (e.venue || e.location || '—') + '</div>' +
               (dir ? '<div style="font-size:12px; color:var(--text-muted);">👤 ' + dir + '</div>' : '') +
               (ages ? '<div style="font-size:12px; color:var(--text-muted);">' + sportIcon + ' ' + ages + '</div>' : '') +
+              '</div>' +
             '</div>' +
             '<span style="flex:none; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:.5px; color:' + statusColor + '; background:' + statusColor + '18;">' + statusText + '</span>' +
           '</div>' +
@@ -9576,6 +9582,17 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
               '<div><button class="btn btn-primary btn-sm" onclick="evtSaveHubInfo(\'' + eventId + '\')">💾 Save Hub Details</button></div>' +
             '</div>' +
           '</div>' +
+          // ── Game Schedule → per-team guides ──
+          '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
+            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">📅 Game Schedule → Team Guides</div>' +
+            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Paste the USSSA schedule (any format). AI turns it into per-team guides on the public hub — each team sees their games, times, fields & opponents.</div>' +
+            '<div id="evtSchedStatus" style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">' + ((Array.isArray(event.schedule_json) && event.schedule_json.length) ? ('✅ ' + event.schedule_json.length + ' games loaded · ' + (new Set(event.schedule_json.flatMap(function(g){return [g.home,g.away];}).filter(Boolean)).size) + ' teams') : 'No schedule imported yet.') + '</div>' +
+            '<textarea id="evtSchedRaw" rows="6" placeholder="Paste schedule here — e.g.\nSat 11/14  10:30 AM  Field 30  10U Pool A  Cowgirls vs Phoenix\n..." style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; font-family:ui-monospace,monospace; resize:vertical;"></textarea>' +
+            '<div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">' +
+              '<button class="btn btn-primary btn-sm" id="evtSchedBtn" onclick="evtImportSchedule(\'' + eventId + '\')">✨ Import with AI</button>' +
+              (Array.isArray(event.schedule_json) && event.schedule_json.length ? '<button class="btn btn-secondary btn-sm" onclick="evtClearSchedule(\'' + eventId + '\')">Clear schedule</button>' : '') +
+            '</div>' +
+          '</div>' +
           '<div style="display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:16px;">' +
             '<button class="btn btn-primary btn-sm" onclick="closeEventDetail(); showCreateEventModal(\'' + eventId + '\')">✏️ Edit Event</button>' +
             '<button onclick="event.stopPropagation(); deleteEventConfirm(\'' + eventId + '\')" style="background:none; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 8px; cursor:pointer; color:var(--text-muted); font-size:12px;" title="Delete event">🗑</button>' +
@@ -10336,6 +10353,45 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         await fetch(API_BASE + '/api/ec/announcements/' + id, { method: 'DELETE' });
         evtLoadAnnouncements(eventId);
       } catch (err) {}
+    }
+
+    async function evtImportSchedule(eventId) {
+      const raw = (document.getElementById('evtSchedRaw')?.value || '').trim();
+      if (!raw) { if (typeof showToast === 'function') showToast('❌ Paste a schedule first'); return; }
+      const btn = document.getElementById('evtSchedBtn');
+      const orig = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = '✨ Parsing…'; }
+      const status = document.getElementById('evtSchedStatus');
+      try {
+        const resp = await fetch(API_BASE + '/api/ec/schedule/parse', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event_id: eventId, raw })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Parse failed');
+        if (status) status.textContent = '✅ ' + data.count + ' games loaded · ' + data.teams + ' teams';
+        if (currentEventDetail && currentEventDetail.event) {
+          const { data: refreshed } = await sb.from('ec_events').select('schedule_json').eq('id', eventId).single();
+          if (refreshed) currentEventDetail.event.schedule_json = refreshed.schedule_json;
+        }
+        document.getElementById('evtSchedRaw').value = '';
+        if (typeof showToast === 'function') showToast('📅 Schedule imported — team guides are live');
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('❌ ' + err.message);
+      } finally { if (btn) { btn.disabled = false; btn.textContent = orig; } }
+    }
+
+    async function evtClearSchedule(eventId) {
+      if (!confirm('Clear the imported schedule and team guides for this event?')) return;
+      try {
+        await fetch(API_BASE + '/api/ec/schedule/clear', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_id: eventId })
+        });
+        if (currentEventDetail && currentEventDetail.event) currentEventDetail.event.schedule_json = [];
+        const status = document.getElementById('evtSchedStatus'); if (status) status.textContent = 'No schedule imported yet.';
+        if (typeof showToast === 'function') showToast('🗑️ Schedule cleared');
+        renderEventTab();
+      } catch (err) { if (typeof showToast === 'function') showToast('❌ ' + err.message); }
     }
 
     async function evtSaveHubInfo(eventId) {
