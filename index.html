@@ -3987,9 +3987,8 @@ This is a one-time submission — your link will be used for all events this sea
         return;
       }
       cardsEl.innerHTML = list.map(function(e) {
-        var isActive = e.start_date <= today && e.end_date >= today;
-        var statusText = isActive ? 'LIVE' : 'UPCOMING';
-        var statusColor = isActive ? 'var(--danger)' : 'var(--blue-bright)';
+        var statusText = (e.status || 'setup').toUpperCase();
+        var statusColor = e.status === 'active' ? 'var(--success)' : (e.status === 'complete' ? 'var(--text-muted)' : 'var(--warning)');
         var ages = (e.age_groups && e.age_groups.length) ? e.age_groups.join(', ') : '';
         var sportIcon = eventSport(e) === 'fastpitch' ? '🥎' : '⚾';
         var dir = e.director_name || '';
@@ -8575,11 +8574,8 @@ async function saveBcastTemplate() {
           complete: 'var(--text-muted)',
           archived: '#6b7280'
         };
-        // Date-derived status (matches the dashboard): Live / Upcoming / Past
-        const _isLive = e.start_date && e.end_date && e.start_date <= today && e.end_date >= today;
-        const _isPast = (e.end_date || e.start_date || '9999') < today;
-        const statusLabel = _isLive ? 'LIVE' : (_isPast ? 'PAST' : 'UPCOMING');
-        const statusColor = _isLive ? 'var(--danger)' : (_isPast ? 'var(--text-muted)' : 'var(--blue-bright)');
+        const statusLabel = (e.status || 'setup').toUpperCase();
+        const statusColor = statusColors[e.status] || 'var(--warning)';
         const counts = teamCountsByEvent[e.id] || { total: 0, linked: 0 };
         const missing = counts.total - counts.linked;
         const allLinked = counts.total > 0 && missing === 0;
