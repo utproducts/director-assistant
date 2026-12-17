@@ -447,7 +447,7 @@
       border-top: 1px solid var(--border);
     }
 
-    .main-content {
+    .main-content, #page-reg-tracker {
       flex: 1;
       margin-left: 260px;
       padding: 32px;
@@ -1107,7 +1107,7 @@
 
       .sidebar.open { transform: translateX(0); }
 
-      .main-content {
+      .main-content, #page-reg-tracker {
         margin-left: 0;
         padding: 16px;
         padding-top: 72px;
@@ -1252,7 +1252,7 @@
 
     @media (max-width: 480px) {
       .stats-row { grid-template-columns: 1fr 1fr !important; }
-      .main-content { padding: 12px; padding-top: 68px; }
+      .main-content, #page-reg-tracker { padding: 12px; padding-top: 68px; }
       .page-header h1 { font-size: 18px; }
       .card-header { padding: 12px 14px; }
       
@@ -1532,15 +1532,15 @@
           SMS
           <span class="nav-badge" id="smsCount">0</span>
         </div>
-        <div class="nav-item" onclick="switchPage('campaigns', this)" data-role="admin">
+        <div class="nav-item" onclick="switchPage('campaigns', this)" style="display:none;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2L15 22l-4-9-9-4z"/></svg>
           Broadcast
         </div>
-        <div class="nav-item" onclick="switchPage('admin-invoices', this)" data-role="admin">
+        <div class="nav-item" onclick="switchPage('admin-invoices', this)" style="display:none;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
           Invoices
         </div>
-        <div class="nav-item" onclick="switchPage('admin-users', this)" data-role="admin">
+        <div class="nav-item" onclick="switchPage('admin-users', this)" style="display:none;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4-4v2"/><circle cx="12" cy="7" r="4"/></svg>
           Users
         </div>
@@ -3530,8 +3530,8 @@ This is a one-time submission — your link will be used for all events this sea
         <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Teams Entered</div>
       </div>
       <div style="background:var(--navy-light);border-radius:var(--radius-sm);padding:16px;border-left:4px solid var(--blue-bright);">
-        <div style="font-size:24px;font-weight:700;" id="rtStatApproved">0</div>
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Teams Approved</div>
+        <div style="font-size:24px;font-weight:700;" id="rtStatAvg">0</div>
+        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Avg Teams / Event</div>
       </div>
       <div style="background:var(--navy-light);border-radius:var(--radius-sm);padding:16px;border-left:4px solid var(--warning);">
         <div style="font-size:24px;font-weight:700;" id="rtStatDivisions">0</div>
@@ -11147,11 +11147,11 @@ async function addNewUser() {
       // Stats
       const divList = e => Array.isArray(e.divisions_json) ? e.divisions_json : [];
       const totalTeams = filtered.reduce((s,e) => s + teamsOf(e), 0);
-      const totalApproved = filtered.reduce((s,e) => s + (e.team_approved_count || 0), 0);
       const totalDivisions = filtered.reduce((s,e) => s + divList(e).length, 0);
+      const avgTeams = filtered.length ? Math.round(totalTeams / filtered.length) : 0;
       document.getElementById('rtStatEvents').textContent = filtered.length;
       document.getElementById('rtStatTeams').textContent = totalTeams.toLocaleString();
-      document.getElementById('rtStatApproved').textContent = totalApproved.toLocaleString();
+      document.getElementById('rtStatAvg').textContent = avgTeams.toLocaleString();
       document.getElementById('rtStatDivisions').textContent = totalDivisions.toLocaleString();
 
       const container = document.getElementById('rtEventList');
