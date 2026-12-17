@@ -9619,12 +9619,29 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
             '</div>' +
             '<div id="evtTeamsList" style="margin-top:12px;"></div>' +
           '</div>' +
+          // ── Confirmations & Payment outreach ──
+          '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
+            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">✅ Confirmations & Payment</div>' +
+            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Text/email teams to confirm attendance (+ game-time requests) and chase unpaid balances. Re-sends skip anyone who already responded.</div>' +
+            '<div id="evtOutreachSummary" style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Loading…</div>' +
+            '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">' +
+              '<label style="font-size:12px; color:var(--text-muted);">Channel:</label>' +
+              '<select id="evtOutreachChannel" style="padding:7px 10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+                '<option value="both">SMS + Email</option><option value="sms">SMS only</option><option value="email">Email only</option>' +
+              '</select>' +
+              '<button class="btn btn-primary btn-sm" id="evtConfirmBtn" onclick="evtOutreachSend(\'' + eventId + '\',\'confirm\')">✅ Send Confirmation</button>' +
+              '<button class="btn btn-secondary btn-sm" id="evtPayBtn" onclick="evtOutreachSend(\'' + eventId + '\',\'payment\')">💲 Payment Reminder</button>' +
+              '<button class="btn btn-secondary btn-sm" onclick="evtOutreachSync(\'' + eventId + '\')" title="Refresh the team list from the latest sync">↻ Refresh list</button>' +
+            '</div>' +
+            '<div id="evtOutreachList"></div>' +
+          '</div>' +
           '<div style="display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:16px;">' +
             '<button class="btn btn-primary btn-sm" onclick="closeEventDetail(); showCreateEventModal(\'' + eventId + '\')">✏️ Edit Event</button>' +
             '<button onclick="event.stopPropagation(); deleteEventConfirm(\'' + eventId + '\')" style="background:none; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 8px; cursor:pointer; color:var(--text-muted); font-size:12px;" title="Delete event">🗑</button>' +
           '</div>';
         evtLoadAnnouncements(eventId);
         evtRenderTeams(event.teams_json);
+        evtLoadOutreach(eventId);
 
       // ─── EMBED & SHARE TAB ───────────────────────
       } else if (currentEventTab === 'embed') {
@@ -10463,6 +10480,67 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
           status.textContent = 'Teams auto-sync daily once the Director Center is connected. Click ⚡ Sync All Teams to run now.';
         }
       } catch (e) {}
+    }
+
+    async function evtLoadOutreach(eventId) {
+      const summary = document.getElementById('evtOutreachSummary');
+      const list = document.getElementById('evtOutreachList');
+      if (!summary || !list) return;
+      try {
+        let resp = await fetch(API_BASE + '/api/ec/outreach?event_id=' + encodeURIComponent(eventId));
+        let data = await resp.json();
+        // first time: build the list from synced teams
+        if ((!data.rows || !data.rows.length)) {
+          await fetch(API_BASE + '/api/ec/outreach/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_id: eventId }) });
+          resp = await fetch(API_BASE + '/api/ec/outreach?event_id=' + encodeURIComponent(eventId));
+          data = await resp.json();
+        }
+        const s = data.summary || {};
+        if (!data.rows || !data.rows.length) {
+          summary.textContent = 'No teams yet — pull teams in the Registered Teams section first.';
+          list.innerHTML = ''; return;
+        }
+        summary.innerHTML = '<strong style="color:var(--success);">' + (s.confirmed || 0) + '</strong> confirmed · <strong>' + (s.pending || 0) + '</strong> pending · <strong style="color:var(--warning);">' + (s.unpaid || 0) + '</strong> unpaid · ' + (s.total || 0) + ' teams';
+        const badge = (st) => st === 'confirmed' ? '<span style="color:#2ecc71; font-weight:600;">✅ Confirmed</span>' : st === 'declined' ? '<span style="color:#e74c3c;">✖ Declined</span>' : '<span style="color:var(--text-muted);">⏳ Pending</span>';
+        list.innerHTML = '<div style="max-height:320px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">' +
+          '<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr style="text-align:left; color:var(--text-muted);">' +
+          '<th style="padding:7px 10px;">Team</th><th style="padding:7px 8px;">Confirm</th><th style="padding:7px 8px;">Paid</th><th style="padding:7px 8px;">Game-time request</th><th style="padding:7px 8px;">Phone</th>' +
+          '</tr></thead><tbody>' +
+          data.rows.map(r => '<tr style="border-top:1px solid var(--border);">' +
+            '<td style="padding:7px 10px; font-weight:600;">' + (r.team_name || '-') + (r.manager_name ? '<div style="font-weight:400; color:var(--text-muted);">' + r.manager_name + '</div>' : '') + '</td>' +
+            '<td style="padding:7px 8px;">' + badge(r.confirm_status) + '</td>' +
+            '<td style="padding:7px 8px;">' + (r.paid ? '<span style="color:#2ecc71;">Paid</span>' : '<span style="color:var(--warning);">Unpaid</span>') + '</td>' +
+            '<td style="padding:7px 8px; color:var(--text-secondary);">' + (r.game_time_request || '') + '</td>' +
+            '<td style="padding:7px 8px;">' + (r.phone ? '<a href="tel:' + r.phone + '" style="color:var(--blue-bright);">' + r.phone + '</a>' : '—') + '</td>' +
+          '</tr>').join('') + '</tbody></table></div>';
+      } catch (err) { summary.textContent = 'Could not load confirmations.'; }
+    }
+
+    async function evtOutreachSync(eventId) {
+      try {
+        await fetch(API_BASE + '/api/ec/outreach/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_id: eventId }) });
+        if (typeof showToast === 'function') showToast('↻ List refreshed');
+        evtLoadOutreach(eventId);
+      } catch (err) { if (typeof showToast === 'function') showToast('❌ ' + err.message); }
+    }
+
+    async function evtOutreachSend(eventId, type) {
+      const channel = document.getElementById('evtOutreachChannel')?.value || 'both';
+      const label = type === 'confirm' ? 'confirmation requests' : 'payment reminders';
+      if (!confirm('Send ' + label + ' via ' + channel.toUpperCase() + ' to the teams that still need it?')) return;
+      const btn = document.getElementById(type === 'confirm' ? 'evtConfirmBtn' : 'evtPayBtn');
+      const orig = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+      try {
+        const resp = await fetch(API_BASE + '/api/ec/outreach/send', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_id: eventId, type, channel })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Send failed');
+        if (typeof showToast === 'function') showToast('📤 Sent to ' + data.sent + ' of ' + data.targeted + ' teams (' + (data.smsOk || 0) + ' SMS, ' + (data.emailOk || 0) + ' email)');
+        evtLoadOutreach(eventId);
+      } catch (err) { if (typeof showToast === 'function') showToast('❌ ' + err.message); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = orig; } }
     }
 
     function evtConnectDCModal() {
