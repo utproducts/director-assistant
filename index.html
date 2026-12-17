@@ -10465,13 +10465,14 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><h3 style="margin:0;">🔗 Connect Director Center</h3>' +
         '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'dcModal\').remove()">✕</button></div>' +
         '<p style="font-size:13px; color:var(--text-muted); margin-bottom:12px; line-height:1.5;">This lets the app pull your registered teams & coach contacts. Your session is used only to read your own team data.</p>' +
-        '<ol style="font-size:13px; color:var(--text-secondary); line-height:1.9; padding-left:20px; margin-bottom:12px;">' +
+        '<ol style="font-size:13px; color:var(--text-secondary); line-height:1.8; padding-left:20px; margin-bottom:12px;">' +
           '<li>Log into <a href="https://dc.usssa.com" target="_blank" style="color:var(--blue-bright);">dc.usssa.com</a></li>' +
-          '<li>Open the browser console (press <strong>F12</strong> → Console)</li>' +
-          '<li>Type <code style="background:var(--navy); padding:2px 6px; border-radius:4px;">copy(document.cookie)</code> and press Enter</li>' +
-          '<li>Paste it below</li>' +
+          '<li>Open DevTools: <strong>Cmd+Option+I</strong> → click the <strong>Network</strong> tab</li>' +
+          '<li>On the DC page, click an <strong>event</strong> (so it loads data). You’ll see requests appear.</li>' +
+          '<li>Find a request named <code style="background:var(--navy); padding:1px 5px; border-radius:4px;">?action=...</code> (to dc.usssa.com) → <strong>right-click it → Copy → Copy as cURL</strong></li>' +
+          '<li>Paste the whole thing below (it includes your full session — the console trick misses part of it)</li>' +
         '</ol>' +
-        '<textarea id="dcCookieInput" placeholder="Paste your Director Center cookie here…" style="width:100%; height:90px; padding:10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-family:ui-monospace,monospace; font-size:12px;"></textarea>' +
+        '<textarea id="dcCookieInput" placeholder="Paste the Copy as cURL text here (starts with curl \'https://dc.usssa.com/api/...\')" style="width:100%; height:110px; padding:10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-family:ui-monospace,monospace; font-size:12px;"></textarea>' +
         '<div id="dcModalResult" style="font-size:12px; margin-top:8px; min-height:16px;"></div>' +
         '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">' +
           '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'dcModal\').remove()">Cancel</button>' +
