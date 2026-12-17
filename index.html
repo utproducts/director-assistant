@@ -2565,10 +2565,12 @@
             <p>Director & event contacts</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-secondary btn-sm" onclick="importFlEvents(event)">⬇️ Import Events</button>
+            <button class="btn btn-primary btn-sm" id="crmSyncAllBtn" onclick="syncAllTeams()">⚡ Sync All Teams</button>
+            <button class="btn btn-secondary btn-sm" onclick="evtConnectDCModal()">🔗 Director Center</button>
             <input type="file" id="crmImportFile" accept=".csv" style="display:none" onchange="importCrmCsv(event)">
           </div>
         </div>
+        <div id="crmSyncStatus" style="font-size:12px; color:var(--text-muted); margin:-8px 0 16px;"></div>
 
         <!-- Summary Cards -->
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:24px;" id="crmSummaryCards">
@@ -7355,6 +7357,7 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
       if (page === 'crm') {
         if (typeof loadCrm === 'function') loadCrm();
         if (typeof loadCampaignsList === 'function') loadCampaignsList();
+        if (typeof crmShowSyncStatus === 'function') crmShowSyncStatus();
       }
       // Load Email data
       if (page === 'email-builder' && typeof loadEmailCampaigns === 'function') {
@@ -10412,6 +10415,46 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         if (/Connect the Director Center/i.test(err.message)) { evtConnectDCModal(); }
         if (typeof showToast === 'function') showToast('❌ ' + err.message);
       } finally { if (btn) { btn.disabled = false; btn.textContent = orig; } }
+    }
+
+    async function syncAllTeams() {
+      const btn = document.getElementById('crmSyncAllBtn');
+      const orig = btn ? btn.textContent : '';
+      const status = document.getElementById('crmSyncStatus');
+      if (btn) { btn.disabled = true; btn.textContent = '⚡ Syncing all…'; }
+      if (status) status.textContent = 'Pulling teams for all current & upcoming events — this can take a minute…';
+      try {
+        const resp = await fetch(API_BASE + '/api/ec/sync-all-teams', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Sync failed');
+        if (data.sessionExpired) {
+          if (status) status.innerHTML = '<span style="color:#f59e0b;">Session expired — click 🔗 Director Center to reconnect.</span>';
+          evtConnectDCModal();
+          return;
+        }
+        if (status) status.textContent = '✅ Synced ' + (data.events || 0) + ' events · ' + (data.teams || 0) + ' teams · ' + (data.crmAdded || 0) + ' coaches added, ' + (data.crmUpdated || 0) + ' updated';
+        if (typeof showToast === 'function') showToast('👥 All teams synced');
+        if (typeof loadCrm === 'function') loadCrm();
+      } catch (err) {
+        if (/Connect the Director Center/i.test(err.message)) evtConnectDCModal();
+        if (status) status.innerHTML = '<span style="color:#e74c3c;">' + err.message + '</span>';
+      } finally { if (btn) { btn.disabled = false; btn.textContent = orig; } }
+    }
+
+    async function crmShowSyncStatus() {
+      const status = document.getElementById('crmSyncStatus');
+      if (!status) return;
+      try {
+        const r = await fetch(API_BASE + '/api/ec/team-sync-status');
+        const d = await r.json();
+        if (d.lastRun && d.lastRun.at) {
+          const when = new Date(d.lastRun.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+          if (d.lastRun.sessionExpired) status.innerHTML = '<span style="color:#f59e0b;">⚠ Director Center session expired — click 🔗 Director Center to reconnect.</span>';
+          else status.textContent = 'Last team sync: ' + when + ' · ' + (d.lastRun.teams || 0) + ' teams across ' + (d.lastRun.events || 0) + ' events (auto-syncs daily).';
+        } else {
+          status.textContent = 'Teams auto-sync daily once the Director Center is connected. Click ⚡ Sync All Teams to run now.';
+        }
+      } catch (e) {}
     }
 
     function evtConnectDCModal() {
