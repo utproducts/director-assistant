@@ -9529,6 +9529,22 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
             '</div>' +
             '<div id="evtAnnList" style="margin-top:6px;"><div style="font-size:12px; color:var(--text-muted);">Loading updates…</div></div>' +
           '</div>' +
+          // ── Public Hub details (game-day essentials) ──
+          '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
+            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">🎟 Game-Day Essentials</div>' +
+            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Optional — these show on the public hub only when filled in.</div>' +
+            '<div style="display:grid; gap:10px;">' +
+              '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Tickets & Entry</label>' +
+                '<input type="text" id="hubTickets" placeholder="e.g. Adults $10 · Youth/Senior/Military $6 · 5 & under free · no cash" value="' + ((event.hub_info && event.hub_info.tickets || '').replace(/"/g,'&quot;')) + '" style="width:100%; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"></div>' +
+              '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Weather Line / Status</label>' +
+                '<input type="text" id="hubWeather" placeholder="e.g. Weather hotline: 913-342-2887" value="' + ((event.hub_info && event.hub_info.weather || '').replace(/"/g,'&quot;')) + '" style="width:100%; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"></div>' +
+              '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Before You Leave Home (one rule per line)</label>' +
+                '<textarea id="hubRules" rows="4" placeholder="Guest-player deadline: Fri 2:00 PM\nFull rosters online through USSSA\nTurf fields — no metal spikes, seeds or peanuts" style="width:100%; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; font-family:inherit; resize:vertical;">' + (event.hub_info && Array.isArray(event.hub_info.rules) ? event.hub_info.rules.join('\n') : (event.hub_info && event.hub_info.rules || '')) + '</textarea></div>' +
+              '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Extra Info</label>' +
+                '<input type="text" id="hubInfo" placeholder="e.g. Concessions on site · Bracket play Sunday" value="' + ((event.hub_info && event.hub_info.info || '').replace(/"/g,'&quot;')) + '" style="width:100%; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"></div>' +
+              '<div><button class="btn btn-primary btn-sm" onclick="evtSaveHubInfo(\'' + eventId + '\')">💾 Save Hub Details</button></div>' +
+            '</div>' +
+          '</div>' +
           '<div style="display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:16px;">' +
             '<button class="btn btn-primary btn-sm" onclick="closeEventDetail(); showCreateEventModal(\'' + eventId + '\')">✏️ Edit Event</button>' +
             '<button onclick="event.stopPropagation(); deleteEventConfirm(\'' + eventId + '\')" style="background:none; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 8px; cursor:pointer; color:var(--text-muted); font-size:12px;" title="Delete event">🗑</button>' +
@@ -10289,6 +10305,22 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         await fetch(API_BASE + '/api/ec/announcements/' + id, { method: 'DELETE' });
         evtLoadAnnouncements(eventId);
       } catch (err) {}
+    }
+
+    async function evtSaveHubInfo(eventId) {
+      const rulesRaw = (document.getElementById('hubRules')?.value || '').split('\n').map(s => s.trim()).filter(Boolean);
+      const hub = {
+        tickets: (document.getElementById('hubTickets')?.value || '').trim(),
+        weather: (document.getElementById('hubWeather')?.value || '').trim(),
+        rules: rulesRaw,
+        info: (document.getElementById('hubInfo')?.value || '').trim(),
+      };
+      try {
+        const { error } = await sb.from('ec_events').update({ hub_info: hub }).eq('id', eventId);
+        if (error) throw error;
+        if (currentEventDetail && currentEventDetail.event) currentEventDetail.event.hub_info = hub;
+        if (typeof showToast === 'function') showToast('💾 Hub details saved');
+      } catch (err) { if (typeof showToast === 'function') showToast('❌ ' + err.message); }
     }
     
     function deleteEventConfirm(eventId) {
