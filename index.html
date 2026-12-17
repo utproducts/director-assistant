@@ -2382,14 +2382,14 @@
       </div>
 
       <!-- Event Detail Modal — Full Lifecycle -->
-      <div id="eventDetailModal" style="display:none; position:fixed; top:0; right:0; bottom:0; left:260px; background:#ffffff; z-index:9999;">
-        <<div style="background:var(--dark); width:100%; height:100%; overflow-y:auto; padding:32px;">
-          <div style="padding:24px 24px 0; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; background:var(--white); z-index:10; border-bottom:1px solid var(--border); padding-bottom:12px;">
-            <h3 style="font-size:20px; font-weight:700;" id="detailEventName">Event Details</h3>
-            <button onclick="closeEventDetail()" style="background:none; border:none; cursor:pointer; font-size:24px; color:var(--text-muted);">&times;</button>
+      <div id="eventDetailModal" style="display:none; position:fixed; inset:0; background:var(--dark); z-index:9999; flex-direction:column;">
+          <!-- Fixed header -->
+          <div style="flex:none; display:flex; justify-content:space-between; align-items:center; padding:16px 28px; background:var(--navy-light); border-bottom:1px solid var(--border);">
+            <h3 style="font-size:22px; font-weight:800;" id="detailEventName">Event Details</h3>
+            <button onclick="closeEventDetail()" style="background:none; border:1px solid var(--border); border-radius:8px; width:36px; height:36px; cursor:pointer; font-size:22px; color:var(--text-muted); line-height:1;">&times;</button>
           </div>
-          <!-- Event Detail Tabs -->
-          <div style="display:flex; gap:0; border-bottom:1px solid var(--border); padding:0 24px; background:var(--navy-light); overflow-x:auto;" id="eventDetailTabs">
+          <!-- Event Detail Tabs (fixed) -->
+          <div style="flex:none; display:flex; gap:0; border-bottom:1px solid var(--border); padding:0 28px; background:var(--navy-light); overflow-x:auto;" id="eventDetailTabs">
             <button class="btn" onclick="switchEventTab('overview')" id="evtTab-overview" style="background:none; border:none; border-bottom:2px solid var(--red); color:var(--text-primary); padding:12px 16px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap;">Overview</button>
             <button class="btn" onclick="switchEventTab('embed')" id="evtTab-embed" style="display:none; background:none; border:none; border-bottom:2px solid transparent; color:var(--text-muted); padding:12px 16px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap;">📋 Embed & Share</button>
             <button class="btn" onclick="switchEventTab('games')" id="evtTab-games" style="display:none; background:none; border:none; border-bottom:2px solid transparent; color:var(--text-muted); padding:12px 16px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap;">🎮 Games & Stats</button>
@@ -2397,8 +2397,9 @@
             <button class="btn" onclick="switchEventTab('recap')" id="evtTab-recap" style="display:none; background:none; border:none; border-bottom:2px solid transparent; color:var(--text-muted); padding:12px 16px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap;">📊 Event Recap</button>
             <button class="btn" onclick="switchEventTab('billing')" id="evtTab-billing" style="display:none; background:none; border:none; border-bottom:2px solid transparent; color:var(--text-muted); padding:12px 16px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap;">💰 Billing</button>
           </div>
-          <div id="eventDetailContent" style="padding:24px;"></div>
-        </div>
+          <div style="flex:1; overflow-y:auto;">
+            <div id="eventDetailContent" style="padding:24px 28px; max-width:1100px; margin:0 auto;"></div>
+          </div>
       </div>
 
       <!-- ═══ ADMIN: INVOICES ═══ -->
