@@ -2257,8 +2257,8 @@
                 <option value="setup">Setup</option>
               </select>
               <select id="ecSortFilter" onchange="loadECEvents()" style="padding:6px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--navy-light); font-size:13px; color:var(--text-primary);">
-                <option value="date_desc">Sort: Date (newest)</option>
-                <option value="date_asc">Sort: Date (oldest)</option>
+                <option value="date_asc">Sort: Soonest First</option>
+                <option value="date_desc">Sort: Latest First</option>
                 <option value="name">Sort: Name (A–Z)</option>
                 <option value="state">Sort: State (A–Z)</option>
                 <option value="teams">Sort: Most teams</option>
@@ -8539,7 +8539,7 @@ async function saveBcastTemplate() {
       if (ecTeamsEl) ecTeamsEl.textContent = (allEventTeams || []).length;
 
       // ── Sort (client-side) per the Sort dropdown ──
-      const sortF = document.getElementById('ecSortFilter')?.value || 'date_desc';
+      const sortF = document.getElementById('ecSortFilter')?.value || 'date_asc';
       const cntOf = (e) => teamCountsByEvent[e.id] || { total: 0, linked: 0 };
       const cmpMap = {
         date_desc:  (a, b) => String(b.start_date || '').localeCompare(String(a.start_date || '')),
@@ -8549,7 +8549,17 @@ async function saveBcastTemplate() {
         teams:      (a, b) => cntOf(b).total - cntOf(a).total,
         missing_gc: (a, b) => (cntOf(b).total - cntOf(b).linked) - (cntOf(a).total - cntOf(a).linked),
       };
-      events = events.slice().sort(cmpMap[sortF] || cmpMap.date_desc);
+      events = events.slice().sort(cmpMap[sortF] || cmpMap.date_asc);
+
+      // ── Split past (weekend already ended) from current/upcoming ──
+      // Unless the Status filter is explicitly "past", keep past events out of the main
+      // list and show them in a collapsed "Past Events" section at the bottom.
+      let pastEvents = [];
+      if (filter !== 'past') {
+        pastEvents = events.filter(e => (e.end_date || e.start_date || '9999') < today)
+          .sort(cmpMap.date_desc); // most recent past first
+        events = events.filter(e => (e.end_date || e.start_date || '9999') >= today);
+      }
 
       const renderEventCard = (e) => {
         const statusColors = {
@@ -8627,6 +8637,28 @@ async function saveBcastTemplate() {
           '</div>' +
         '</div>';
       });
+
+      if (!stateKeys.length && !pastEvents.length) {
+        html = '<div style="padding:40px; text-align:center; color:var(--text-muted);">No upcoming events. Click "⬇️ Import Events" to pull your directors’ events.</div>';
+      }
+
+      // ── Past Events (collapsed by default) ──
+      if (pastEvents.length) {
+        const pastOpen = ('PAST' in window.ecStateOpen) ? window.ecStateOpen.PAST : false;
+        window.ecStateOpen.PAST = pastOpen;
+        html += '<div style="margin-top:14px;">' +
+          '<div onclick="toggleStateGroup(\'PAST\')" style="padding:10px 20px; background:var(--navy-light); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">' +
+            '<div style="font-size:13px; font-weight:700; letter-spacing:0.5px; color:var(--text-muted);">' +
+              '<span id="ecChev-PAST" style="display:inline-block; width:14px;">' + (pastOpen ? '▾' : '▸') + '</span> 📁 PAST EVENTS' +
+              ' <span style="font-weight:500; color:var(--text-muted);">• ' + pastEvents.length + ' event' + (pastEvents.length !== 1 ? 's' : '') + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div id="ecState-PAST" style="display:' + (pastOpen ? 'block' : 'none') + '; opacity:0.7;">' +
+            pastEvents.map(renderEventCard).join('') +
+          '</div>' +
+        '</div>';
+      }
+
       container.innerHTML = html;
     }
 
