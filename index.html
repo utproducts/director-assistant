@@ -10456,6 +10456,7 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         '<span style="flex:1;"></span>' +
         '<button class="btn btn-primary btn-sm" onclick="evtSendAll(\'confirm\')" title="Send confirmation to every unconfirmed team in this event">✅ Confirm All</button>' +
         '<button class="btn btn-secondary btn-sm" onclick="evtSendAll(\'payment\')" title="Send payment reminder to every unpaid team in this event">💲 Payment All</button>' +
+        '<button class="btn btn-secondary btn-sm" onclick="evtComposeBulk()" title="Email a free-form message to every coach in this event">✉️ Email All</button>' +
         '<button class="btn btn-secondary btn-sm" onclick="evtRefreshStatus()" title="Pull the latest confirmations & payment status">↻</button>' +
         '<button class="btn btn-secondary btn-sm" onclick="evtExportOutreach()" title="Download this sheet as CSV">⬇️ Export</button>' +
       '</div>';
@@ -10874,6 +10875,68 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         var m = document.getElementById('emailComposeModal'); if (m) m.remove();
       } catch (e) {
         if (btn) { btn.disabled = false; btn.textContent = '📨 Send from platform'; }
+        if (typeof showToast === 'function') showToast('❌ ' + e.message);
+      }
+    }
+
+    // ─── Email every coach in the event (free-form blast) ───
+    function evtComposeBulk() {
+      var ev = (currentEventDetail && currentEventDetail.event) || {};
+      var evName = ev.name || ev.event_name || 'this event';
+      var dirEmail = ev.director_email || '';
+      var count = evtTeamsCache.filter(function (t) { return t.email && /@/.test(t.email); }).length;
+      var overlay = document.createElement('div');
+      overlay.id = 'emailBulkModal';
+      overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:10001; display:flex; align-items:center; justify-content:center; padding:20px;';
+      overlay.innerHTML = '<div style="background:var(--navy); border:1px solid var(--border); border-radius:12px; padding:22px; width:640px; max-width:100%; max-height:90vh; overflow-y:auto;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><h3 style="margin:0; font-size:17px;">✉️ Email all coaches — ' + evName + '</h3>' +
+          '<button onclick="document.getElementById(\'emailBulkModal\').remove()" style="background:none; border:1px solid var(--border); border-radius:8px; width:32px; height:32px; cursor:pointer; color:var(--text-muted);">✕</button></div>' +
+        '<div style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">Sends an individual email to each of the <strong>' + count + '</strong> coaches with an email on file. Each person only sees their own address. Replies go to you.</div>' +
+        '<div style="font-size:11px; color:var(--text-muted); background:var(--navy-light); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:12px;">Personalize with <code>{coach}</code>, <code>{team}</code>, <code>{event}</code> — they fill in per coach.</div>' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Template</label>' +
+        '<select id="bulkTpl" onchange="evtApplyBulkTemplate()" style="width:100%; padding:9px 11px; margin:4px 0 12px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+          '<option value="blank">Blank</option><option value="update">General update</option><option value="reminder">Reminder</option><option value="welcome">Welcome / registration</option><option value="thanks">Thank you</option>' +
+        '</select>' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Subject</label>' +
+        '<input id="bulkSubject" placeholder="e.g. Important update for {event}" style="width:100%; padding:9px 11px; margin:4px 0 12px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Message</label>' +
+        '<textarea id="bulkBody" rows="10" placeholder="Hi {coach}, ..." style="width:100%; padding:9px 11px; margin:4px 0 14px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; font-family:inherit; resize:vertical;"></textarea>' +
+        '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
+          '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'emailBulkModal\').remove()">Cancel</button>' +
+          '<button class="btn btn-primary btn-sm" id="bulkSendBtn" onclick="evtSendBulkEmail(\'' + (dirEmail || '') + '\')">📨 Send to ' + count + ' coaches</button>' +
+        '</div>' +
+      '</div>';
+      document.body.appendChild(overlay);
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
+    }
+    function evtApplyBulkTemplate() {
+      var tpl = evtEmailTemplates('{coach}', '{team}', '{event}');
+      var sel = (document.getElementById('bulkTpl') || {}).value || 'blank';
+      var chosen = tpl[sel] || tpl.blank;
+      var sEl = document.getElementById('bulkSubject'), bEl = document.getElementById('bulkBody');
+      if (sEl) sEl.value = chosen.subject;
+      if (bEl) bEl.value = chosen.body;
+    }
+    async function evtSendBulkEmail(replyTo) {
+      var eventId = evtEventIdCache;
+      var subject = (document.getElementById('bulkSubject') || {}).value.trim();
+      var text = (document.getElementById('bulkBody') || {}).value.trim();
+      if (!subject || !text) { if (typeof showToast === 'function') showToast('⚠️ Fill in Subject and Message'); return; }
+      var count = evtTeamsCache.filter(function (t) { return t.email && /@/.test(t.email); }).length;
+      if (!window.confirm('Send this email to all ' + count + ' coaches in this event?')) return;
+      var btn = document.getElementById('bulkSendBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+      try {
+        var resp = await fetch(API_BASE + '/api/email/send-bulk', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event_id: eventId, subject: subject, text: text, reply_to: replyTo || undefined })
+        });
+        var data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Send failed');
+        if (typeof showToast === 'function') showToast('📨 Sent to ' + (data.sent || 0) + ' of ' + (data.total || 0) + ' coaches');
+        var m = document.getElementById('emailBulkModal'); if (m) m.remove();
+      } catch (e) {
+        if (btn) { btn.disabled = false; btn.textContent = '📨 Send to ' + count + ' coaches'; }
         if (typeof showToast === 'function') showToast('❌ ' + e.message);
       }
     }
