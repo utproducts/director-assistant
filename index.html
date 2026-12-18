@@ -10508,7 +10508,7 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         '<td style="padding:6px 6px; font-weight:600; overflow:hidden; text-overflow:ellipsis;">' + (t.team_name || '-') + (t.state ? ' <span style="color:var(--text-muted); font-weight:400;">' + t.state + '</span>' : '') +
           (extra.length ? ' <span style="font-size:10px; color:var(--blue-bright); font-weight:600;">+' + extra.length + '</span>' : '') + '</td>' +
         '<td style="padding:6px 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (t.manager_name || '-') + '</td>' +
-        '<td style="padding:6px 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (t.email ? '<a href="mailto:' + t.email + '" style="color:var(--blue-bright);" onclick="event.stopPropagation()" title="' + t.email + '">' + t.email + '</a>' : '-') + '</td>' +
+        '<td style="padding:6px 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (t.email ? '<a href="mailto:' + t.email + '" style="color:var(--blue-bright);" onclick="event.stopPropagation()" title="' + t.email + ' — opens your email app">' + t.email + '</a> <button onclick="event.stopPropagation(); evtComposeEmail(' + i + ')" title="Compose &amp; send from the platform" style="background:none; border:none; cursor:pointer; font-size:12px; padding:0 2px;">✉️</button>' : '-') + '</td>' +
         '<td style="padding:6px 6px; color:var(--text-secondary); white-space:nowrap;">' + (t.manager_phone || '-') + '</td>' +
         '<td style="padding:6px 6px;">' + confirmCell + '</td>' +
         '<td style="padding:6px 6px;">' + paidCell + '</td>' +
@@ -10784,6 +10784,98 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         if (typeof showToast === 'function') showToast('📤 Sent to ' + (data.sent || 0) + ' of ' + (data.targeted || 0) + ' teams (' + (data.smsOk || 0) + ' SMS, ' + (data.emailOk || 0) + ' email)');
         evtOutreachLoadedFor = null; evtLoadOutreachMap(eventId);
       } catch (err) { if (typeof showToast === 'function') showToast('❌ ' + err.message); }
+    }
+
+    // ─── One-off email composer (per coach) ───
+    function evtEmailTemplates(coach, team, evName) {
+      return {
+        blank: { subject: '', body: '' },
+        update: { subject: 'Update — ' + evName, body: 'Hi ' + coach + ',\n\nQuick update on ' + evName + ':\n\n\n\nThanks,\nUSSSA Florida' },
+        reminder: { subject: 'Reminder — ' + evName, body: 'Hi ' + coach + ',\n\nJust a reminder about ' + team + ' for ' + evName + ':\n\n\n\nThanks,\nUSSSA Florida' },
+        welcome: { subject: 'Welcome to ' + evName, body: 'Hi ' + coach + ',\n\nThanks for registering ' + team + ' for ' + evName + '! Here is what you need to know:\n\n\n\nSee you there,\nUSSSA Florida' },
+        thanks: { subject: 'Thank you — ' + evName, body: 'Hi ' + coach + ',\n\nThank you for bringing ' + team + ' out to ' + evName + '. We appreciate you!\n\n\n\nUSSSA Florida' }
+      };
+    }
+    function evtComposeEmail(i) {
+      var t = evtTeamsCache[i];
+      if (!t) return;
+      var ev = (currentEventDetail && currentEventDetail.event) || {};
+      var evName = ev.name || ev.event_name || 'our event';
+      var coachFirst = (t.manager_name || 'Coach').split(' ')[0];
+      var extras = evtExtraContacts[evtTeamMatchKey(t)] || [];
+      var ccOpts = extras.filter(function (c) { return c.email; });
+      var dirEmail = ev.director_email || '';
+      window.__composeIndex = i;
+      var overlay = document.createElement('div');
+      overlay.id = 'emailComposeModal';
+      overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:10001; display:flex; align-items:center; justify-content:center; padding:20px;';
+      overlay.innerHTML = '<div style="background:var(--navy); border:1px solid var(--border); border-radius:12px; padding:22px; width:620px; max-width:100%; max-height:90vh; overflow-y:auto;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><h3 style="margin:0; font-size:17px;">✉️ Email ' + (t.manager_name || t.team_name || 'Coach') + '</h3>' +
+          '<button onclick="document.getElementById(\'emailComposeModal\').remove()" style="background:none; border:1px solid var(--border); border-radius:8px; width:32px; height:32px; cursor:pointer; color:var(--text-muted);">✕</button></div>' +
+        '<div style="font-size:12px; color:var(--text-muted); margin-bottom:14px;">Sent from the platform (USSSA All-Access). Replies go to you. <button onclick="evtComposeMailto()" style="background:none; border:none; color:var(--blue-bright); cursor:pointer; font-size:12px; padding:0; text-decoration:underline;">Use my own email app instead →</button></div>' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">To</label>' +
+        '<input id="cmpTo" value="' + (t.email || '') + '" style="width:100%; padding:9px 11px; margin:4px 0 12px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+        (ccOpts.length ? '<div style="margin-bottom:12px;"><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">CC extra contacts</label><div style="margin-top:4px; display:flex; flex-direction:column; gap:4px;">' +
+          ccOpts.map(function (c) { return '<label style="font-size:12px; display:flex; gap:6px; align-items:center;"><input type="checkbox" class="cmpCc" value="' + c.email + '"> ' + (c.role || '') + ' · ' + (c.contact_name || c.email) + '</label>'; }).join('') + '</div></div>' : '') +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Template</label>' +
+        '<select id="cmpTpl" onchange="evtApplyTemplate()" style="width:100%; padding:9px 11px; margin:4px 0 12px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+          '<option value="blank">Blank</option><option value="update">General update</option><option value="reminder">Reminder</option><option value="welcome">Welcome / registration</option><option value="thanks">Thank you</option>' +
+        '</select>' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Subject</label>' +
+        '<input id="cmpSubject" style="width:100%; padding:9px 11px; margin:4px 0 12px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Message</label>' +
+        '<textarea id="cmpBody" rows="9" style="width:100%; padding:9px 11px; margin:4px 0 14px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; font-family:inherit; resize:vertical;"></textarea>' +
+        '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
+          '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'emailComposeModal\').remove()">Cancel</button>' +
+          '<button class="btn btn-primary btn-sm" id="cmpSendBtn" onclick="evtSendOneEmail(\'' + (dirEmail || '') + '\')">📨 Send from platform</button>' +
+        '</div>' +
+      '</div>';
+      document.body.appendChild(overlay);
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
+    }
+    function evtApplyTemplate() {
+      var i = window.__composeIndex;
+      var t = evtTeamsCache[i] || {};
+      var ev = (currentEventDetail && currentEventDetail.event) || {};
+      var evName = ev.name || ev.event_name || 'our event';
+      var coachFirst = (t.manager_name || 'Coach').split(' ')[0];
+      var tpl = evtEmailTemplates(coachFirst, t.team_name || 'your team', evName);
+      var sel = (document.getElementById('cmpTpl') || {}).value || 'blank';
+      var chosen = tpl[sel] || tpl.blank;
+      var sEl = document.getElementById('cmpSubject'), bEl = document.getElementById('cmpBody');
+      if (sEl) sEl.value = chosen.subject;
+      if (bEl) bEl.value = chosen.body;
+    }
+    function evtComposeMailto() {
+      var i = window.__composeIndex;
+      var t = evtTeamsCache[i] || {};
+      var subject = (document.getElementById('cmpSubject') || {}).value || '';
+      var body = (document.getElementById('cmpBody') || {}).value || '';
+      var cc = [].slice.call(document.querySelectorAll('.cmpCc:checked')).map(function (c) { return c.value; });
+      var href = 'mailto:' + (t.email || '') + '?' + (cc.length ? 'cc=' + encodeURIComponent(cc.join(',')) + '&' : '') + 'subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      window.location.href = href;
+    }
+    async function evtSendOneEmail(replyTo) {
+      var to = (document.getElementById('cmpTo') || {}).value.trim();
+      var subject = (document.getElementById('cmpSubject') || {}).value.trim();
+      var text = (document.getElementById('cmpBody') || {}).value.trim();
+      var cc = [].slice.call(document.querySelectorAll('.cmpCc:checked')).map(function (c) { return c.value; });
+      if (!to || !subject || !text) { if (typeof showToast === 'function') showToast('⚠️ Fill in To, Subject and Message'); return; }
+      var btn = document.getElementById('cmpSendBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+      try {
+        var resp = await fetch(API_BASE + '/api/email/send-one', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: to, cc: cc, subject: subject, text: text, reply_to: replyTo || undefined })
+        });
+        var data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Send failed');
+        if (typeof showToast === 'function') showToast('📨 Email sent to ' + to);
+        var m = document.getElementById('emailComposeModal'); if (m) m.remove();
+      } catch (e) {
+        if (btn) { btn.disabled = false; btn.textContent = '📨 Send from platform'; }
+        if (typeof showToast === 'function') showToast('❌ ' + e.message);
+      }
     }
 
     function evtConnectDCModal() {
