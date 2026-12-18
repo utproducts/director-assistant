@@ -9646,7 +9646,7 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
             '<button onclick="event.stopPropagation(); deleteEventConfirm(\'' + eventId + '\')" style="background:none; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 8px; cursor:pointer; color:var(--text-muted); font-size:12px;" title="Delete event">🗑</button>' +
           '</div>';
         evtLoadAnnouncements(eventId);
-        evtRenderTeams(event.teams_json);
+        evtRenderTeams(event.teams_json, eventId);
         evtLoadOutreach(eventId);
 
       // ─── EMBED & SHARE TAB ───────────────────────
@@ -10405,21 +10405,240 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
       } catch (err) {}
     }
 
-    function evtRenderTeams(teams) {
-      const el = document.getElementById('evtTeamsList');
+    // ─── Registered teams: grouped by age + class, full-scroll, per-group send, extra contacts ───
+    var evtTeamsCache = [];        // the teams array currently rendered (index = DOM key)
+    var evtEventIdCache = null;    // current event id for send/contact calls
+    var evtExtraContacts = {};     // matchKey -> [ {id, contact_name, role, email, phone} ]
+    var evtEtcLoadedFor = null;    // event id we've loaded extra contacts for
+    var evtExpandedTeams = {};     // index -> true (preserve expand state across re-render)
+
+    function evtAge(t) {
+      var s = (t.team_class || '') + ' ' + (t.team_name || '');
+      var m = s.match(/(\d{1,2})\s*[uU]\b/);
+      return m ? (m[1] + 'U') : '';
+    }
+    function evtClass(t) {
+      var m = (t.team_class || '').match(/\b(Open|Major|AAA|AA|A)\b/i);
+      return m ? m[1].toUpperCase() : '';
+    }
+    function evtClassLabel(c) { return ({ 'MAJOR':'Major', 'OPEN':'Open' })[c] || c; }
+    function evtTeamMatchKey(t) {
+      return (t.usssa_team_id != null && t.usssa_team_id !== '')
+        ? ('id:' + t.usssa_team_id)
+        : ('nm:' + (t.team_name || '').trim().toLowerCase());
+    }
+    function evtClassRank(c) { return ({ 'MAJOR':0, 'AAA':1, 'AA':2, 'A':3, 'OPEN':4 })[c] != null ? ({ 'MAJOR':0,'AAA':1,'AA':2,'A':3,'OPEN':4 })[c] : 5; }
+
+    function evtRenderTeams(teams, eventId) {
+      var el = document.getElementById('evtTeamsList');
       if (!el) return;
-      if (!Array.isArray(teams) || !teams.length) { el.innerHTML = ''; return; }
-      el.innerHTML = '<div style="max-height:320px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">' +
-        '<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr style="text-align:left; color:var(--text-muted);">' +
-        '<th style="padding:7px 10px;">Team</th><th style="padding:7px 8px;">Coach</th><th style="padding:7px 8px;">Email</th><th style="padding:7px 8px;">Phone</th><th style="padding:7px 8px;">Status</th>' +
-        '</tr></thead><tbody>' +
-        teams.map(t => '<tr style="border-top:1px solid var(--border);">' +
-          '<td style="padding:7px 10px; font-weight:600;">' + (t.team_name || '-') + (t.state ? ' <span style="color:var(--text-muted); font-weight:400;">' + t.state + '</span>' : '') + '</td>' +
-          '<td style="padding:7px 8px;">' + (t.manager_name || '-') + '</td>' +
-          '<td style="padding:7px 8px;">' + (t.email ? '<a href="mailto:' + t.email + '" style="color:var(--blue-bright);">' + t.email + '</a>' : '-') + '</td>' +
-          '<td style="padding:7px 8px; color:var(--text-secondary);">' + (t.manager_phone || '-') + '</td>' +
-          '<td style="padding:7px 8px; color:var(--text-muted);">' + (t.payment_status || t.roster_status || '') + '</td>' +
-        '</tr>').join('') + '</tbody></table></div>';
+      evtTeamsCache = Array.isArray(teams) ? teams : [];
+      if (eventId) evtEventIdCache = eventId;
+      if (!evtTeamsCache.length) { el.innerHTML = ''; return; }
+
+      // Load extra contacts once per event, then re-render
+      if (evtEtcLoadedFor !== evtEventIdCache) { evtLoadExtraContacts(evtEventIdCache); }
+
+      // Build groups keyed by "age class"
+      var groups = {};
+      evtTeamsCache.forEach(function (t, i) {
+        var age = evtAge(t), cls = evtClass(t);
+        var label = (age || '—') + (cls ? ' ' + evtClassLabel(cls) : '');
+        var gkey = label;
+        if (!groups[gkey]) groups[gkey] = { label: label, age: age, cls: cls, items: [] };
+        groups[gkey].items.push(i);
+      });
+      var order = Object.keys(groups).sort(function (a, b) {
+        var ga = groups[a], gb = groups[b];
+        var na = parseInt(ga.age) || 999, nb = parseInt(gb.age) || 999;
+        if (na !== nb) return na - nb;
+        return evtClassRank(ga.cls) - evtClassRank(gb.cls);
+      });
+
+      var html = '';
+      // Controls: channel + jump filter
+      html += '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">' +
+        '<label style="font-size:12px; color:var(--text-muted);">Message channel:</label>' +
+        '<select id="evtGrpChannel" style="padding:7px 10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+          '<option value="both">SMS + Email</option><option value="sms">SMS only</option><option value="email">Email only</option>' +
+        '</select>' +
+        '<label style="font-size:12px; color:var(--text-muted); margin-left:8px;">Show:</label>' +
+        '<select id="evtGrpFilter" onchange="evtFilterGroup()" style="padding:7px 10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+          '<option value="__all">All groups (' + evtTeamsCache.length + ')</option>' +
+          order.map(function (k) { return '<option value="' + k.replace(/"/g, '') + '">' + groups[k].label + ' (' + groups[k].items.length + ')</option>'; }).join('') +
+        '</select>' +
+      '</div>';
+
+      // Each group = collapsible section
+      order.forEach(function (k) {
+        var g = groups[k];
+        var idsCsv = g.items.map(function (i) { return evtTeamsCache[i].usssa_team_id; }).filter(function (x) { return x != null && x !== ''; }).join(',');
+        var safeLabel = g.label.replace(/'/g, '');
+        html += '<div class="evt-grp" data-grp="' + k.replace(/"/g, '') + '" style="border:1px solid var(--border); border-radius:10px; margin-bottom:12px; overflow:hidden;">' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; background:var(--navy);">' +
+            '<div style="font-weight:700; font-size:14px;">' + g.label + ' <span style="color:var(--text-muted); font-weight:500; font-size:12px;">· ' + g.items.length + ' team' + (g.items.length === 1 ? '' : 's') + '</span></div>' +
+            '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+              '<button class="btn btn-primary btn-sm" onclick="evtGroupSend(\'confirm\',\'' + idsCsv + '\',\'' + safeLabel + '\')">✅ Confirm</button>' +
+              '<button class="btn btn-secondary btn-sm" onclick="evtGroupSend(\'payment\',\'' + idsCsv + '\',\'' + safeLabel + '\')">💲 Payment</button>' +
+            '</div>' +
+          '</div>' +
+          '<table style="width:100%; border-collapse:collapse; font-size:12px;"><tbody>' +
+            g.items.map(function (i) { return evtTeamRowHtml(i); }).join('') +
+          '</tbody></table>' +
+        '</div>';
+      });
+
+      el.innerHTML = html;
+    }
+
+    function evtTeamRowHtml(i) {
+      var t = evtTeamsCache[i];
+      var expanded = !!evtExpandedTeams[i];
+      var paid = /paid|complete/i.test(t.payment_status || '') && !/unpaid|not/i.test(t.payment_status || '');
+      var statusTxt = t.payment_status || t.roster_status || '';
+      var extra = evtExtraContacts[evtTeamMatchKey(t)] || [];
+      var row = '<tr style="border-top:1px solid var(--border); cursor:pointer;" onclick="evtToggleTeam(' + i + ')">' +
+        '<td style="padding:8px 10px; font-weight:600; width:24px; color:var(--text-muted);">' + (expanded ? '▾' : '▸') + '</td>' +
+        '<td style="padding:8px 8px; font-weight:600;">' + (t.team_name || '-') + (t.state ? ' <span style="color:var(--text-muted); font-weight:400;">' + t.state + '</span>' : '') +
+          (extra.length ? ' <span style="font-size:10px; color:var(--blue-bright); font-weight:600;">+' + extra.length + '</span>' : '') + '</td>' +
+        '<td style="padding:8px 8px;">' + (t.manager_name || '-') + '</td>' +
+        '<td style="padding:8px 8px;">' + (t.email ? '<a href="mailto:' + t.email + '" style="color:var(--blue-bright);" onclick="event.stopPropagation()">' + t.email + '</a>' : '-') + '</td>' +
+        '<td style="padding:8px 8px; color:var(--text-secondary);">' + (t.manager_phone || '-') + '</td>' +
+        '<td style="padding:8px 8px; color:' + (statusTxt ? 'var(--text-muted)' : 'var(--text-muted)') + ';">' + statusTxt + '</td>' +
+      '</tr>';
+      row += '<tr class="evt-etc-row" data-i="' + i + '" style="' + (expanded ? '' : 'display:none;') + ' background:var(--navy);">' +
+        '<td colspan="6" style="padding:12px 16px;">' + evtEtcInnerHtml(i) + '</td>' +
+      '</tr>';
+      return row;
+    }
+
+    function evtEtcInnerHtml(i) {
+      var t = evtTeamsCache[i];
+      var list = evtExtraContacts[evtTeamMatchKey(t)] || [];
+      var h = '<div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Additional contacts for <strong style="color:var(--text-primary);">' + (t.team_name || 'this team') + '</strong> — assistant coaches, team parents, anyone else to reach.</div>';
+      h += '<div id="etc-list-' + i + '">' + evtEtcListHtml(i) + '</div>';
+      // Add form
+      h += '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px;">' +
+        '<select id="etc-role-' + i + '" style="padding:7px 9px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:12px;">' +
+          '<option>Assistant Coach</option><option>Team Mom</option><option>Team Dad</option><option>Manager</option><option>Other</option>' +
+        '</select>' +
+        '<input id="etc-name-' + i + '" placeholder="Name" style="padding:7px 9px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:12px; width:150px;">' +
+        '<input id="etc-email-' + i + '" placeholder="Email" style="padding:7px 9px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:12px; width:180px;">' +
+        '<input id="etc-phone-' + i + '" placeholder="Phone" style="padding:7px 9px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:12px; width:130px;">' +
+        '<button class="btn btn-primary btn-sm" onclick="etcAdd(' + i + ')">+ Add</button>' +
+      '</div>';
+      return h;
+    }
+
+    function evtEtcListHtml(i) {
+      var t = evtTeamsCache[i];
+      var list = evtExtraContacts[evtTeamMatchKey(t)] || [];
+      if (!list.length) return '<div style="font-size:12px; color:var(--text-muted); font-style:italic;">No extra contacts yet.</div>';
+      return '<table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:6px;"><tbody>' +
+        list.map(function (c) {
+          return '<tr style="border-top:1px solid var(--border);">' +
+            '<td style="padding:5px 8px; font-weight:600; width:120px;">' + (c.role || '') + '</td>' +
+            '<td style="padding:5px 8px;">' + (c.contact_name || '-') + '</td>' +
+            '<td style="padding:5px 8px;">' + (c.email ? '<a href="mailto:' + c.email + '" style="color:var(--blue-bright);">' + c.email + '</a>' : '') + '</td>' +
+            '<td style="padding:5px 8px; color:var(--text-secondary);">' + (c.phone || '') + '</td>' +
+            '<td style="padding:5px 8px; text-align:right;"><button onclick="etcDelete(\'' + c.id + '\',' + i + ')" style="background:none; border:none; cursor:pointer; color:var(--text-muted); font-size:13px;" title="Remove">✕</button></td>' +
+          '</tr>';
+        }).join('') + '</tbody></table>';
+    }
+
+    function evtToggleTeam(i) {
+      evtExpandedTeams[i] = !evtExpandedTeams[i];
+      var tr = document.querySelector('.evt-etc-row[data-i="' + i + '"]');
+      if (tr) tr.style.display = evtExpandedTeams[i] ? '' : 'none';
+      // update the arrow cell
+      var main = tr ? tr.previousElementSibling : null;
+      if (main && main.firstElementChild) main.firstElementChild.textContent = evtExpandedTeams[i] ? '▾' : '▸';
+    }
+
+    function evtFilterGroup() {
+      var v = (document.getElementById('evtGrpFilter') || {}).value;
+      document.querySelectorAll('.evt-grp').forEach(function (g) {
+        g.style.display = (v === '__all' || g.getAttribute('data-grp') === v) ? '' : 'none';
+      });
+    }
+
+    async function evtLoadExtraContacts(eventId) {
+      if (!eventId) return;
+      evtEtcLoadedFor = eventId;
+      try {
+        var r = await sb.from('event_team_contacts').select('*').eq('event_id', eventId);
+        var map = {};
+        (r.data || []).forEach(function (c) {
+          var key = (c.usssa_team_id != null && c.usssa_team_id !== '') ? ('id:' + c.usssa_team_id) : ('nm:' + (c.team_name || '').trim().toLowerCase());
+          (map[key] = map[key] || []).push(c);
+        });
+        evtExtraContacts = map;
+        // re-render to show badges / lists now that data is in
+        evtRenderTeams(evtTeamsCache, eventId);
+      } catch (e) { /* table may not exist yet */ }
+    }
+
+    async function etcAdd(i) {
+      var t = evtTeamsCache[i];
+      var name = (document.getElementById('etc-name-' + i) || {}).value || '';
+      var role = (document.getElementById('etc-role-' + i) || {}).value || 'Other';
+      var email = (document.getElementById('etc-email-' + i) || {}).value || '';
+      var phone = (document.getElementById('etc-phone-' + i) || {}).value || '';
+      if (!name.trim() && !email.trim() && !phone.trim()) { if (typeof showToast === 'function') showToast('⚠️ Add a name, email or phone'); return; }
+      var rec = {
+        event_id: evtEventIdCache,
+        usssa_team_id: (t.usssa_team_id != null && t.usssa_team_id !== '') ? t.usssa_team_id : null,
+        team_name: t.team_name || '',
+        contact_name: name.trim(), role: role, email: email.trim(), phone: phone.trim()
+      };
+      try {
+        var r = await sb.from('event_team_contacts').insert(rec).select().single();
+        if (r.error) throw r.error;
+        var key = evtTeamMatchKey(t);
+        (evtExtraContacts[key] = evtExtraContacts[key] || []).push(r.data);
+        var listEl = document.getElementById('etc-list-' + i);
+        if (listEl) listEl.innerHTML = evtEtcListHtml(i);
+        ['name', 'email', 'phone'].forEach(function (f) { var inp = document.getElementById('etc-' + f + '-' + i); if (inp) inp.value = ''; });
+        // refresh the +N badge on the main row
+        var main = document.querySelector('.evt-etc-row[data-i="' + i + '"]');
+        if (main && main.previousElementSibling) { main.previousElementSibling.outerHTML = evtTeamRowHtml(i).split('</tr>')[0] + '</tr>'; }
+        if (typeof showToast === 'function') showToast('✅ Contact added');
+      } catch (e) {
+        if (typeof showToast === 'function') showToast('❌ ' + (e.message || 'Could not save — run the add-team-contacts.sql migration'));
+      }
+    }
+
+    async function etcDelete(id, i) {
+      try {
+        var r = await sb.from('event_team_contacts').delete().eq('id', id);
+        if (r.error) throw r.error;
+        var t = evtTeamsCache[i], key = evtTeamMatchKey(t);
+        evtExtraContacts[key] = (evtExtraContacts[key] || []).filter(function (c) { return String(c.id) !== String(id); });
+        var listEl = document.getElementById('etc-list-' + i);
+        if (listEl) listEl.innerHTML = evtEtcListHtml(i);
+        if (typeof showToast === 'function') showToast('🗑 Contact removed');
+      } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + (e.message || 'Delete failed')); }
+    }
+
+    async function evtGroupSend(type, idsCsv, label) {
+      var eventId = evtEventIdCache;
+      var ids = (idsCsv || '').split(',').filter(Boolean);
+      if (!ids.length) { if (typeof showToast === 'function') showToast('⚠️ No USSSA team IDs in this group to message'); return; }
+      var channel = (document.getElementById('evtGrpChannel') || {}).value || 'both';
+      var what = type === 'confirm' ? 'confirmation requests' : 'payment reminders';
+      if (!window.confirm('Send ' + what + ' to ' + label + ' (' + ids.length + ' team' + (ids.length === 1 ? '' : 's') + ') via ' + channel.toUpperCase() + '?\n\nOnly teams that still need it (unconfirmed / unpaid) will be messaged.')) return;
+      try {
+        // make sure outreach rows exist / are fresh
+        await fetch(API_BASE + '/api/ec/outreach/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_id: eventId }) });
+        var resp = await fetch(API_BASE + '/api/ec/outreach/send', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event_id: eventId, type: type, channel: channel, team_ids: ids })
+        });
+        var data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Send failed');
+        if (typeof showToast === 'function') showToast('📨 ' + label + ': sent ' + (data.sent || 0) + ' of ' + (data.targeted || 0) + ' (SMS ' + (data.smsOk || 0) + ', Email ' + (data.emailOk || 0) + ')');
+        if (typeof evtLoadOutreach === 'function') evtLoadOutreach(eventId);
+      } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + e.message); }
     }
 
     async function evtSyncTeams(eventId) {
@@ -10440,7 +10659,7 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         }
         if (status) status.textContent = '✅ ' + data.teams + ' teams loaded · ' + (data.crmAdded || 0) + ' added to CRM, ' + (data.crmUpdated || 0) + ' updated';
         const { data: refreshed } = await sb.from('ec_events').select('teams_json').eq('id', eventId).single();
-        if (refreshed) { if (currentEventDetail && currentEventDetail.event) currentEventDetail.event.teams_json = refreshed.teams_json; evtRenderTeams(refreshed.teams_json); }
+        if (refreshed) { if (currentEventDetail && currentEventDetail.event) currentEventDetail.event.teams_json = refreshed.teams_json; evtRenderTeams(refreshed.teams_json, eventId); }
         if (typeof showToast === 'function') showToast('👥 ' + data.teams + ' teams + coaches pulled in');
       } catch (err) {
         if (/Connect the Director Center/i.test(err.message)) { evtConnectDCModal(); }
