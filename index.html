@@ -1525,6 +1525,11 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
           Email
         </div>
+        <div class="nav-item" onclick="switchPage('marketing-contacts', this)" data-role="admin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Contacts
+          <span class="nav-badge" id="mcCount" style="background:#0ea5e9">0</span>
+        </div>
         <div class="nav-item" onclick="switchPage('social', this)" data-role="admin">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
           Social
@@ -2988,6 +2993,36 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- ===== MARKETING CONTACTS ===== -->
+      <div class="page-section" id="page-marketing-contacts">
+        <div class="page-header">
+          <div><h1>Contacts</h1><p>Your marketing base — coaches &amp; directors to recruit into tournaments</p></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="mcSeedFromEvents()" title="Pull all coach contacts from your events into this list">⬇️ Seed from Events</button>
+            <button class="btn btn-secondary btn-sm" onclick="mcImportModal()">⬆️ Import CSV</button>
+            <button class="btn btn-secondary btn-sm" onclick="mcExport()">⬇️ Export</button>
+            <button class="btn btn-primary btn-sm" onclick="mcAddModal()">+ Add Contact</button>
+          </div>
+        </div>
+        <!-- Filter bar -->
+        <div class="card" style="padding:14px; margin-bottom:16px;">
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="mcSearch" oninput="mcFilter()" placeholder="🔍 Search name, email, team…" style="flex:1; min-width:200px; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">
+            <select id="mcType" onchange="mcFilter()" style="padding:9px 10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="">All types</option><option value="coach">Coaches</option><option value="director">Directors</option></select>
+            <select id="mcSport" onchange="mcFilter()" style="padding:9px 10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="">All sports</option></select>
+            <select id="mcAge" onchange="mcFilter()" style="padding:9px 10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="">All ages</option></select>
+            <select id="mcClass" onchange="mcFilter()" style="padding:9px 10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="">All classes</option></select>
+            <select id="mcState" onchange="mcFilter()" style="padding:9px 10px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="">All states</option></select>
+            <button class="btn btn-secondary btn-sm" onclick="mcClearFilters()">Clear</button>
+          </div>
+          <div id="mcCountLine" style="font-size:12px; color:var(--text-muted); margin-top:10px;">Loading…</div>
+        </div>
+        <!-- Contacts table -->
+        <div class="card" style="padding:0; overflow:hidden;">
+          <div id="mcTableWrap" style="overflow-x:auto;"></div>
         </div>
       </div>
 
@@ -7207,6 +7242,316 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
       if (page === 'social' && typeof smLoadPosts === 'function') {
         smLoadPosts();
       }
+      if (page === 'marketing-contacts' && typeof mcLoad === 'function') {
+        mcLoad();
+      }
+    }
+
+    // ===== MARKETING CONTACTS =====
+    var mcAll = [];   // all contacts loaded
+    async function mcLoad() {
+      var line = document.getElementById('mcCountLine');
+      if (line) line.textContent = 'Loading…';
+      try {
+        // paginate through all rows (supabase caps at 1000 per request)
+        var all = [], from = 0, page = 1000;
+        while (true) {
+          var r = await sb.from('marketing_contacts').select('*').order('last_name', { ascending: true }).range(from, from + page - 1);
+          if (r.error) throw r.error;
+          all = all.concat(r.data || []);
+          if (!r.data || r.data.length < page) break;
+          from += page;
+        }
+        mcAll = all;
+        var badge = document.getElementById('mcCount'); if (badge) badge.textContent = mcAll.length;
+        mcPopulateFilters();
+        mcRender();
+      } catch (e) {
+        if (line) line.textContent = 'Could not load contacts — run the add-marketing-contacts.sql migration in Supabase.';
+      }
+    }
+    function mcUniq(field) {
+      var s = {};
+      mcAll.forEach(function (c) { var v = (c[field] || '').toString().trim(); if (v) s[v] = 1; });
+      return Object.keys(s).sort();
+    }
+    function mcFillSelect(id, values, label) {
+      var el = document.getElementById(id); if (!el) return;
+      var cur = el.value;
+      el.innerHTML = '<option value="">' + label + '</option>' + values.map(function (v) { return '<option value="' + v.replace(/"/g, '') + '">' + v + '</option>'; }).join('');
+      if (values.indexOf(cur) >= 0) el.value = cur;
+    }
+    function mcPopulateFilters() {
+      mcFillSelect('mcSport', mcUniq('sport'), 'All sports');
+      mcFillSelect('mcAge', mcUniq('age_group'), 'All ages');
+      mcFillSelect('mcClass', mcUniq('class_name'), 'All classes');
+      mcFillSelect('mcState', mcUniq('state'), 'All states');
+    }
+    function mcClearFilters() {
+      ['mcSearch', 'mcType', 'mcSport', 'mcAge', 'mcClass', 'mcState'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
+      mcRender();
+    }
+    function mcFiltered() {
+      var q = (document.getElementById('mcSearch') || {}).value || '';
+      q = q.trim().toLowerCase();
+      var type = (document.getElementById('mcType') || {}).value || '';
+      var sport = (document.getElementById('mcSport') || {}).value || '';
+      var age = (document.getElementById('mcAge') || {}).value || '';
+      var cls = (document.getElementById('mcClass') || {}).value || '';
+      var st = (document.getElementById('mcState') || {}).value || '';
+      return mcAll.filter(function (c) {
+        if (type && (c.contact_type || 'coach') !== type) return false;
+        if (sport && (c.sport || '') !== sport) return false;
+        if (age && (c.age_group || '') !== age) return false;
+        if (cls && (c.class_name || '') !== cls) return false;
+        if (st && (c.state || '') !== st) return false;
+        if (q) {
+          var hay = ((c.first_name || '') + ' ' + (c.last_name || '') + ' ' + (c.email || '') + ' ' + (c.team_name || '')).toLowerCase();
+          if (hay.indexOf(q) < 0) return false;
+        }
+        return true;
+      });
+    }
+    function mcFilter() { mcRender(); }
+    function mcRender() {
+      var rows = mcFiltered();
+      var line = document.getElementById('mcCountLine');
+      if (line) line.textContent = 'Showing ' + rows.length + ' of ' + mcAll.length + ' contacts';
+      var wrap = document.getElementById('mcTableWrap');
+      if (!wrap) return;
+      if (!mcAll.length) {
+        wrap.innerHTML = '<div style="padding:40px; text-align:center; color:var(--text-muted);">No contacts yet. Click <strong>⬇️ Seed from Events</strong> to pull in your event coaches, or <strong>⬆️ Import CSV</strong>.</div>';
+        return;
+      }
+      var cap = 1000;
+      var shown = rows.slice(0, cap);
+      wrap.innerHTML = '<table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr style="text-align:left; color:var(--text-muted); font-size:10px; text-transform:uppercase; letter-spacing:.4px; border-bottom:1px solid var(--border);">' +
+        '<th style="padding:9px 10px;">Name</th><th style="padding:9px 8px;">Email</th><th style="padding:9px 8px;">Phone</th><th style="padding:9px 8px;">Team</th><th style="padding:9px 8px;">Age</th><th style="padding:9px 8px;">Class</th><th style="padding:9px 8px;">State</th><th style="padding:9px 8px;">Type</th><th style="padding:9px 8px;"></th>' +
+        '</tr></thead><tbody>' +
+        shown.map(function (c) {
+          var name = ((c.first_name || '') + ' ' + (c.last_name || '')).trim() || '—';
+          return '<tr style="border-top:1px solid var(--border);">' +
+            '<td style="padding:8px 10px; font-weight:600;">' + name + '</td>' +
+            '<td style="padding:8px 8px;">' + (c.email ? '<a href="mailto:' + c.email + '" style="color:var(--blue-bright);">' + c.email + '</a>' : '—') + '</td>' +
+            '<td style="padding:8px 8px; color:var(--text-secondary);">' + (c.phone || '') + '</td>' +
+            '<td style="padding:8px 8px;">' + (c.team_name || '') + '</td>' +
+            '<td style="padding:8px 8px;">' + (c.age_group || '') + '</td>' +
+            '<td style="padding:8px 8px;">' + (c.class_name || '') + '</td>' +
+            '<td style="padding:8px 8px;">' + (c.state || '') + '</td>' +
+            '<td style="padding:8px 8px;"><span style="font-size:10px; font-weight:700; color:' + ((c.contact_type === 'director') ? '#a78bfa' : 'var(--blue-bright)') + ';">' + (c.contact_type || 'coach').toUpperCase() + '</span></td>' +
+            '<td style="padding:8px 8px; text-align:right; white-space:nowrap;"><button onclick="mcAddModal(\'' + c.id + '\')" style="background:none; border:none; cursor:pointer; color:var(--text-muted); font-size:13px;" title="Edit">✏️</button> <button onclick="mcDelete(\'' + c.id + '\')" style="background:none; border:none; cursor:pointer; color:var(--text-muted); font-size:13px;" title="Delete">✕</button></td>' +
+          '</tr>';
+        }).join('') + '</tbody></table>' +
+        (rows.length > cap ? '<div style="padding:10px; text-align:center; font-size:12px; color:var(--text-muted);">Showing first ' + cap + ' — narrow with filters to see the rest.</div>' : '');
+    }
+
+    // Seed from the coaches already pulled into events (teams_json across all events)
+    async function mcSeedFromEvents() {
+      if (!window.confirm('Pull all coach contacts from your events into this contacts list? Existing contacts with the same email are updated, not duplicated.')) return;
+      if (typeof showToast === 'function') showToast('⏳ Seeding from events…');
+      try {
+        var evs = [];
+        var from = 0, page = 1000;
+        while (true) {
+          var r = await sb.from('ec_events').select('sport, state, start_date, teams_json').range(from, from + page - 1);
+          if (r.error) throw r.error;
+          evs = evs.concat(r.data || []);
+          if (!r.data || r.data.length < page) break;
+          from += page;
+        }
+        var byEmail = {};
+        evs.forEach(function (ev) {
+          if (!Array.isArray(ev.teams_json)) return;
+          var season = (ev.start_date || '').slice(0, 4);
+          ev.teams_json.forEach(function (t) {
+            var email = (t.email || '').trim().toLowerCase();
+            if (!email || !/@/.test(email)) return;
+            var nm = (t.manager_name || '').trim();
+            var parts = nm.split(' ');
+            var rec = {
+              first_name: parts.shift() || '', last_name: parts.join(' '),
+              email: email, phone: t.manager_phone || '',
+              team_name: t.team_name || '', contact_type: 'coach',
+              sport: eventSport(ev), age_group: evtAge(t), class_name: evtClass(t) ? evtClassLabel(evtClass(t)) : '',
+              state: t.state || ev.state || '', season: season, source: 'event'
+            };
+            byEmail[email] = rec; // last one wins (most recent-ish)
+          });
+        });
+        var recs = Object.values(byEmail);
+        if (!recs.length) { if (typeof showToast === 'function') showToast('No event coaches found — pull teams in your events first.'); return; }
+        // upsert in batches on email conflict
+        var added = 0;
+        for (var i = 0; i < recs.length; i += 200) {
+          var batch = recs.slice(i, i + 200);
+          var up = await sb.from('marketing_contacts').upsert(batch, { onConflict: 'email', ignoreDuplicates: false });
+          if (up.error) throw up.error;
+          added += batch.length;
+        }
+        if (typeof showToast === 'function') showToast('✅ Seeded ' + recs.length + ' coach contacts');
+        mcLoad();
+      } catch (e) {
+        if (typeof showToast === 'function') showToast('❌ ' + (e.message || 'Seed failed'));
+      }
+    }
+
+    // ── CSV import ──
+    function mcImportModal() {
+      var overlay = document.createElement('div');
+      overlay.id = 'mcImportModal';
+      overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:10001; display:flex; align-items:center; justify-content:center; padding:20px;';
+      overlay.innerHTML = '<div style="background:var(--navy); border:1px solid var(--border); border-radius:12px; padding:22px; width:640px; max-width:100%; max-height:90vh; overflow-y:auto;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><h3 style="margin:0; font-size:17px;">⬆️ Import contacts (CSV)</h3>' +
+          '<button onclick="document.getElementById(\'mcImportModal\').remove()" style="background:none; border:1px solid var(--border); border-radius:8px; width:32px; height:32px; cursor:pointer; color:var(--text-muted);">✕</button></div>' +
+        '<div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">First row must be headers. Recognized columns (any order, case-insensitive): <code>first_name, last_name, name, email, phone, team, team_name, age, age_group, class, state, city, sport, season</code>. Only rows with an email are imported.</div>' +
+        '<div style="display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;">' +
+          '<label style="font-size:12px; color:var(--text-muted);">Type for this import:</label>' +
+          '<select id="mcImpType" style="padding:7px 10px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="coach">Coaches</option><option value="director">Directors</option></select>' +
+          '<input type="file" id="mcImpFile" accept=".csv,text/csv" onchange="mcImportFile(event)" style="font-size:12px; color:var(--text-muted);">' +
+        '</div>' +
+        '<textarea id="mcImpText" rows="9" placeholder="…or paste CSV here" style="width:100%; padding:10px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-family:ui-monospace,monospace; font-size:12px; resize:vertical;"></textarea>' +
+        '<div id="mcImpStatus" style="font-size:12px; color:var(--text-muted); margin:8px 0; min-height:16px;"></div>' +
+        '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
+          '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'mcImportModal\').remove()">Cancel</button>' +
+          '<button class="btn btn-primary btn-sm" id="mcImpBtn" onclick="mcDoImport()">Import</button>' +
+        '</div></div>';
+      document.body.appendChild(overlay);
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
+    }
+    function mcImportFile(ev) {
+      var f = ev.target.files && ev.target.files[0]; if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () { var ta = document.getElementById('mcImpText'); if (ta) ta.value = reader.result; };
+      reader.readAsText(f);
+    }
+    function mcParseCsv(text) {
+      // simple CSV parser handling quoted fields
+      var rows = [], row = [], cur = '', inQ = false;
+      for (var i = 0; i < text.length; i++) {
+        var ch = text[i];
+        if (inQ) {
+          if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false; }
+          else cur += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === ',') { row.push(cur); cur = ''; }
+          else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+          else if (ch === '\r') { /* skip */ }
+          else cur += ch;
+        }
+      }
+      if (cur.length || row.length) { row.push(cur); rows.push(row); }
+      return rows.filter(function (r) { return r.some(function (c) { return (c || '').trim(); }); });
+    }
+    async function mcDoImport() {
+      var text = (document.getElementById('mcImpText') || {}).value || '';
+      var type = (document.getElementById('mcImpType') || {}).value || 'coach';
+      var status = document.getElementById('mcImpStatus');
+      var rows = mcParseCsv(text);
+      if (rows.length < 2) { if (status) status.textContent = 'Need a header row plus at least one data row.'; return; }
+      var headers = rows[0].map(function (h) { return (h || '').trim().toLowerCase().replace(/\s+/g, '_'); });
+      var idx = function (names) { for (var k = 0; k < names.length; k++) { var j = headers.indexOf(names[k]); if (j >= 0) return j; } return -1; };
+      var iFirst = idx(['first_name', 'firstname']), iLast = idx(['last_name', 'lastname']), iName = idx(['name', 'coach', 'manager']);
+      var iEmail = idx(['email', 'e-mail']), iPhone = idx(['phone', 'cell', 'mobile']);
+      var iTeam = idx(['team', 'team_name']), iAge = idx(['age', 'age_group']), iClass = idx(['class', 'class_name', 'division']);
+      var iState = idx(['state']), iCity = idx(['city']), iSport = idx(['sport']), iSeason = idx(['season', 'year']);
+      if (iEmail < 0) { if (status) status.textContent = 'No "email" column found.'; return; }
+      var recs = [], seen = {};
+      for (var r = 1; r < rows.length; r++) {
+        var cells = rows[r];
+        var email = ((cells[iEmail] || '').trim().toLowerCase());
+        if (!email || !/@/.test(email) || seen[email]) continue;
+        seen[email] = 1;
+        var first = iFirst >= 0 ? (cells[iFirst] || '').trim() : '';
+        var last = iLast >= 0 ? (cells[iLast] || '').trim() : '';
+        if (!first && !last && iName >= 0) { var p = (cells[iName] || '').trim().split(' '); first = p.shift() || ''; last = p.join(' '); }
+        recs.push({
+          first_name: first, last_name: last, email: email,
+          phone: iPhone >= 0 ? (cells[iPhone] || '').trim() : '',
+          team_name: iTeam >= 0 ? (cells[iTeam] || '').trim() : '',
+          age_group: iAge >= 0 ? (cells[iAge] || '').trim() : '',
+          class_name: iClass >= 0 ? (cells[iClass] || '').trim() : '',
+          state: iState >= 0 ? (cells[iState] || '').trim() : '',
+          city: iCity >= 0 ? (cells[iCity] || '').trim() : '',
+          sport: iSport >= 0 ? (cells[iSport] || '').trim().toLowerCase() : '',
+          season: iSeason >= 0 ? (cells[iSeason] || '').trim() : '',
+          contact_type: type, source: 'import'
+        });
+      }
+      if (!recs.length) { if (status) status.textContent = 'No valid rows with an email found.'; return; }
+      var btn = document.getElementById('mcImpBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Importing…'; }
+      try {
+        for (var i = 0; i < recs.length; i += 200) {
+          var up = await sb.from('marketing_contacts').upsert(recs.slice(i, i + 200), { onConflict: 'email', ignoreDuplicates: false });
+          if (up.error) throw up.error;
+        }
+        if (typeof showToast === 'function') showToast('✅ Imported ' + recs.length + ' contacts');
+        var m = document.getElementById('mcImportModal'); if (m) m.remove();
+        mcLoad();
+      } catch (e) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Import'; }
+        if (status) status.textContent = '❌ ' + (e.message || 'Import failed');
+      }
+    }
+
+    // ── Add / edit ──
+    function mcAddModal(id) {
+      var c = id ? (mcAll.find(function (x) { return String(x.id) === String(id); }) || {}) : {};
+      var overlay = document.createElement('div');
+      overlay.id = 'mcEditModal';
+      overlay.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:10001; display:flex; align-items:center; justify-content:center; padding:20px;';
+      var fld = function (lbl, idd, val) { return '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">' + lbl + '</label><input id="' + idd + '" value="' + (val || '').replace(/"/g, '&quot;') + '" style="width:100%; padding:8px 10px; margin-top:3px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"></div>'; };
+      overlay.innerHTML = '<div style="background:var(--navy); border:1px solid var(--border); border-radius:12px; padding:22px; width:560px; max-width:100%; max-height:90vh; overflow-y:auto;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;"><h3 style="margin:0; font-size:17px;">' + (id ? 'Edit contact' : 'Add contact') + '</h3>' +
+          '<button onclick="document.getElementById(\'mcEditModal\').remove()" style="background:none; border:1px solid var(--border); border-radius:8px; width:32px; height:32px; cursor:pointer; color:var(--text-muted);">✕</button></div>' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
+          fld('First name', 'mcfFirst', c.first_name) + fld('Last name', 'mcfLast', c.last_name) +
+          fld('Email', 'mcfEmail', c.email) + fld('Phone', 'mcfPhone', c.phone) +
+          fld('Team', 'mcfTeam', c.team_name) +
+          '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Type</label><select id="mcfType" style="width:100%; padding:8px 10px; margin-top:3px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="coach"' + (c.contact_type !== 'director' ? ' selected' : '') + '>Coach</option><option value="director"' + (c.contact_type === 'director' ? ' selected' : '') + '>Director</option></select></div>' +
+          fld('Age (e.g. 10U)', 'mcfAge', c.age_group) + fld('Class (AA/AAA/Major)', 'mcfClass', c.class_name) +
+          fld('State', 'mcfState', c.state) + fld('Sport', 'mcfSport', c.sport) +
+        '</div>' +
+        '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px;">' +
+          '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'mcEditModal\').remove()">Cancel</button>' +
+          '<button class="btn btn-primary btn-sm" onclick="mcSaveContact(\'' + (id || '') + '\')">Save</button>' +
+        '</div></div>';
+      document.body.appendChild(overlay);
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
+    }
+    async function mcSaveContact(id) {
+      var g = function (idd) { return (document.getElementById(idd) || {}).value || ''; };
+      var rec = {
+        first_name: g('mcfFirst').trim(), last_name: g('mcfLast').trim(), email: g('mcfEmail').trim().toLowerCase(),
+        phone: g('mcfPhone').trim(), team_name: g('mcfTeam').trim(), contact_type: g('mcfType') || 'coach',
+        age_group: g('mcfAge').trim(), class_name: g('mcfClass').trim(), state: g('mcfState').trim(), sport: g('mcfSport').trim().toLowerCase(),
+        updated_at: new Date().toISOString()
+      };
+      if (!rec.email && !rec.first_name && !rec.last_name) { if (typeof showToast === 'function') showToast('⚠️ Add a name or email'); return; }
+      try {
+        if (id) { var u = await sb.from('marketing_contacts').update(rec).eq('id', id); if (u.error) throw u.error; }
+        else { rec.source = 'manual'; var ins = await sb.from('marketing_contacts').insert(rec); if (ins.error) throw ins.error; }
+        var m = document.getElementById('mcEditModal'); if (m) m.remove();
+        if (typeof showToast === 'function') showToast('✅ Saved');
+        mcLoad();
+      } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + (e.message || 'Save failed')); }
+    }
+    async function mcDelete(id) {
+      if (!window.confirm('Delete this contact?')) return;
+      try { var r = await sb.from('marketing_contacts').delete().eq('id', id); if (r.error) throw r.error; mcAll = mcAll.filter(function (c) { return String(c.id) !== String(id); }); mcRender(); var b = document.getElementById('mcCount'); if (b) b.textContent = mcAll.length; if (typeof showToast === 'function') showToast('🗑 Deleted'); }
+      catch (e) { if (typeof showToast === 'function') showToast('❌ ' + (e.message || 'Delete failed')); }
+    }
+    function mcExport() {
+      var rows = mcFiltered();
+      if (!rows.length) { if (typeof showToast === 'function') showToast('Nothing to export'); return; }
+      var esc = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+      var header = ['First', 'Last', 'Email', 'Phone', 'Team', 'Type', 'Sport', 'Age', 'Class', 'State', 'City', 'Season', 'Source'];
+      var lines = [header.map(esc).join(',')];
+      rows.forEach(function (c) { lines.push([c.first_name, c.last_name, c.email, c.phone, c.team_name, c.contact_type, c.sport, c.age_group, c.class_name, c.state, c.city, c.season, c.source].map(esc).join(',')); });
+      var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'marketing_contacts.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(a.href);
+      if (typeof showToast === 'function') showToast('⬇️ Exported ' + rows.length + ' contacts');
     }
 
     // ===== SOCIAL STUDIO =====
