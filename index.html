@@ -9625,24 +9625,12 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
             '</div>' +
             '<div id="evtTeamsList" style="margin-top:12px;"></div>' +
           '</div>' +
-          // ── Response Tracker (read-only; sending happens in the Teams section above) ──
-          '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
-            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">📋 Response Tracker</div>' +
-            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Live status as coaches respond — confirmations, game-time requests &amp; payment. Send messages from the <strong>Registered Teams &amp; Coaches</strong> section above; replies land here.</div>' +
-            '<div id="evtOutreachSummary" style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Loading…</div>' +
-            '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">' +
-              '<button class="btn btn-secondary btn-sm" onclick="evtOutreachSync(\'' + eventId + '\')" title="Refresh from the latest team sync & responses">↻ Refresh</button>' +
-              '<button class="btn btn-secondary btn-sm" onclick="evtExportOutreach(\'' + eventId + '\')" title="Download as a spreadsheet (CSV)">⬇️ Export CSV</button>' +
-            '</div>' +
-            '<div id="evtOutreachList"></div>' +
-          '</div>' +
           '<div style="display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:16px;">' +
             '<button class="btn btn-primary btn-sm" onclick="closeEventDetail(); showCreateEventModal(\'' + eventId + '\')">✏️ Edit Event</button>' +
             '<button onclick="event.stopPropagation(); deleteEventConfirm(\'' + eventId + '\')" style="background:none; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 8px; cursor:pointer; color:var(--text-muted); font-size:12px;" title="Delete event">🗑</button>' +
           '</div>';
         evtLoadAnnouncements(eventId);
         evtRenderTeams(event.teams_json, eventId);
-        evtLoadOutreach(eventId);
 
       // ─── EMBED & SHARE TAB ───────────────────────
       } else if (currentEventTab === 'embed') {
@@ -10406,6 +10394,8 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
     var evtExtraContacts = {};     // matchKey -> [ {id, contact_name, role, email, phone} ]
     var evtEtcLoadedFor = null;    // event id we've loaded extra contacts for
     var evtExpandedTeams = {};     // index -> true (preserve expand state across re-render)
+    var evtOutreachMap = {};       // String(usssa_team_id) -> outreach row (confirm/paid/game-time)
+    var evtOutreachLoadedFor = null;
 
     function evtAge(t) {
       var s = (t.team_class || '') + ' ' + (t.team_name || '');
@@ -10431,8 +10421,9 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
       if (eventId) evtEventIdCache = eventId;
       if (!evtTeamsCache.length) { el.innerHTML = ''; return; }
 
-      // Load extra contacts once per event, then re-render
+      // Load extra contacts + outreach status once per event, then re-render
       if (evtEtcLoadedFor !== evtEventIdCache) { evtLoadExtraContacts(evtEventIdCache); }
+      if (evtOutreachLoadedFor !== evtEventIdCache) { evtLoadOutreachMap(evtEventIdCache); }
 
       // Build groups keyed by "age class"
       var groups = {};
@@ -10465,6 +10456,8 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         '<span style="flex:1;"></span>' +
         '<button class="btn btn-primary btn-sm" onclick="evtSendAll(\'confirm\')" title="Send confirmation to every unconfirmed team in this event">✅ Confirm All</button>' +
         '<button class="btn btn-secondary btn-sm" onclick="evtSendAll(\'payment\')" title="Send payment reminder to every unpaid team in this event">💲 Payment All</button>' +
+        '<button class="btn btn-secondary btn-sm" onclick="evtRefreshStatus()" title="Pull the latest confirmations & payment status">↻</button>' +
+        '<button class="btn btn-secondary btn-sm" onclick="evtExportOutreach()" title="Download this sheet as CSV">⬇️ Export</button>' +
       '</div>';
 
       // Each group = collapsible section
@@ -10480,7 +10473,11 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
               '<button class="btn btn-secondary btn-sm" onclick="evtGroupSend(\'payment\',\'' + idsCsv + '\',\'' + safeLabel + '\')">💲 Payment</button>' +
             '</div>' +
           '</div>' +
-          '<table style="width:100%; border-collapse:collapse; font-size:12px;"><tbody>' +
+          '<table style="width:100%; border-collapse:collapse; font-size:11.5px; table-layout:fixed;">' +
+            '<colgroup><col style="width:18px;"><col style="width:22%;"><col style="width:15%;"><col style="width:20%;"><col style="width:12%;"><col style="width:11%;"><col style="width:8%;"><col style="width:12%;"></colgroup>' +
+            '<thead><tr style="text-align:left; color:var(--text-muted); font-size:9.5px; text-transform:uppercase; letter-spacing:.4px;">' +
+              '<th style="padding:5px 6px;"></th><th style="padding:5px 6px;">Team</th><th style="padding:5px 6px;">Coach</th><th style="padding:5px 6px;">Email</th><th style="padding:5px 6px;">Phone</th><th style="padding:5px 6px;">Confirm</th><th style="padding:5px 6px;">Paid</th><th style="padding:5px 6px;">Game-time</th>' +
+            '</tr></thead><tbody>' +
             g.items.map(function (i) { return evtTeamRowHtml(i); }).join('') +
           '</tbody></table>' +
         '</div>';
@@ -10489,23 +10486,36 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
       el.innerHTML = html;
     }
 
+    function evtOutreachFor(t) {
+      if (t.usssa_team_id == null || t.usssa_team_id === '') return null;
+      return evtOutreachMap[String(t.usssa_team_id)] || null;
+    }
     function evtTeamRowHtml(i) {
       var t = evtTeamsCache[i];
       var expanded = !!evtExpandedTeams[i];
-      var paid = /paid|complete/i.test(t.payment_status || '') && !/unpaid|not/i.test(t.payment_status || '');
-      var statusTxt = t.payment_status || t.roster_status || '';
+      var o = evtOutreachFor(t);
+      var cs = o ? o.confirm_status : 'pending';
+      var confirmCell = cs === 'confirmed'
+        ? '<span style="color:#2ecc71; font-weight:600;">✅ Confirmed</span>'
+        : (cs === 'declined' ? '<span style="color:#e74c3c; font-weight:600;">✖ Declined</span>'
+        : '<span style="color:var(--text-muted);">— Not yet</span>');
+      var paid = o ? !!o.paid : (/paid|complete/i.test(t.payment_status || '') && !/unpaid|not/i.test(t.payment_status || ''));
+      var paidCell = paid ? '<span style="color:#2ecc71;">Paid</span>' : '<span style="color:var(--warning);">Unpaid</span>';
+      var gtr = o && o.game_time_request ? o.game_time_request : '';
       var extra = evtExtraContacts[evtTeamMatchKey(t)] || [];
       var row = '<tr style="border-top:1px solid var(--border); cursor:pointer;" onclick="evtToggleTeam(' + i + ')">' +
-        '<td style="padding:8px 10px; font-weight:600; width:24px; color:var(--text-muted);">' + (expanded ? '▾' : '▸') + '</td>' +
-        '<td style="padding:8px 8px; font-weight:600;">' + (t.team_name || '-') + (t.state ? ' <span style="color:var(--text-muted); font-weight:400;">' + t.state + '</span>' : '') +
+        '<td style="padding:6px 6px; color:var(--text-muted);">' + (expanded ? '▾' : '▸') + '</td>' +
+        '<td style="padding:6px 6px; font-weight:600; overflow:hidden; text-overflow:ellipsis;">' + (t.team_name || '-') + (t.state ? ' <span style="color:var(--text-muted); font-weight:400;">' + t.state + '</span>' : '') +
           (extra.length ? ' <span style="font-size:10px; color:var(--blue-bright); font-weight:600;">+' + extra.length + '</span>' : '') + '</td>' +
-        '<td style="padding:8px 8px;">' + (t.manager_name || '-') + '</td>' +
-        '<td style="padding:8px 8px;">' + (t.email ? '<a href="mailto:' + t.email + '" style="color:var(--blue-bright);" onclick="event.stopPropagation()">' + t.email + '</a>' : '-') + '</td>' +
-        '<td style="padding:8px 8px; color:var(--text-secondary);">' + (t.manager_phone || '-') + '</td>' +
-        '<td style="padding:8px 8px; color:' + (statusTxt ? 'var(--text-muted)' : 'var(--text-muted)') + ';">' + statusTxt + '</td>' +
+        '<td style="padding:6px 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (t.manager_name || '-') + '</td>' +
+        '<td style="padding:6px 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (t.email ? '<a href="mailto:' + t.email + '" style="color:var(--blue-bright);" onclick="event.stopPropagation()" title="' + t.email + '">' + t.email + '</a>' : '-') + '</td>' +
+        '<td style="padding:6px 6px; color:var(--text-secondary); white-space:nowrap;">' + (t.manager_phone || '-') + '</td>' +
+        '<td style="padding:6px 6px;">' + confirmCell + '</td>' +
+        '<td style="padding:6px 6px;">' + paidCell + '</td>' +
+        '<td style="padding:6px 6px; color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis;" title="' + gtr.replace(/"/g, '&quot;') + '">' + gtr + '</td>' +
       '</tr>';
       row += '<tr class="evt-etc-row" data-i="' + i + '" style="' + (expanded ? '' : 'display:none;') + ' background:var(--navy);">' +
-        '<td colspan="6" style="padding:12px 16px;">' + evtEtcInnerHtml(i) + '</td>' +
+        '<td colspan="8" style="padding:12px 16px;">' + evtEtcInnerHtml(i) + '</td>' +
       '</tr>';
       return row;
     }
@@ -10635,7 +10645,7 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         var data = await resp.json();
         if (!resp.ok) throw new Error(data.error || 'Send failed');
         if (typeof showToast === 'function') showToast('📨 ' + label + ': sent ' + (data.sent || 0) + ' of ' + (data.targeted || 0) + ' (SMS ' + (data.smsOk || 0) + ', Email ' + (data.emailOk || 0) + ')');
-        if (typeof evtLoadOutreach === 'function') evtLoadOutreach(eventId);
+        evtOutreachLoadedFor = null; evtLoadOutreachMap(eventId);
       } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + e.message); }
     }
 
@@ -10705,73 +10715,57 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
       } catch (e) {}
     }
 
-    var evtOutreachRows = [];   // last-loaded tracker rows, for CSV export
-
-    async function evtLoadOutreach(eventId) {
-      const summary = document.getElementById('evtOutreachSummary');
-      const list = document.getElementById('evtOutreachList');
-      if (!summary || !list) return;
+    // Load confirm/paid/game-time status for all teams, key by usssa_team_id, merge into the master sheet
+    async function evtLoadOutreachMap(eventId) {
+      if (!eventId) return;
+      evtOutreachLoadedFor = eventId;
       try {
         let resp = await fetch(API_BASE + '/api/ec/outreach?event_id=' + encodeURIComponent(eventId));
         let data = await resp.json();
-        // first time: build the list from synced teams
-        if ((!data.rows || !data.rows.length)) {
+        if (!data.rows || !data.rows.length) {
           await fetch(API_BASE + '/api/ec/outreach/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_id: eventId }) });
           resp = await fetch(API_BASE + '/api/ec/outreach?event_id=' + encodeURIComponent(eventId));
           data = await resp.json();
         }
-        const s = data.summary || {};
-        evtOutreachRows = data.rows || [];
-        if (!evtOutreachRows.length) {
-          summary.textContent = 'No teams yet — pull teams in the Registered Teams section above first.';
-          list.innerHTML = ''; return;
-        }
-        // "Needs a call" = still pending after we've sent at least once
-        const needCall = evtOutreachRows.filter(r => r.confirm_status === 'pending' && (r.confirm_sent_count || 0) > 0).length;
-        summary.innerHTML = '<strong style="color:var(--success);">' + (s.confirmed || 0) + '</strong> confirmed · <strong>' + (s.pending || 0) + '</strong> pending · <strong style="color:var(--warning);">' + (s.unpaid || 0) + '</strong> unpaid · ' + (s.total || 0) + ' teams' +
-          (needCall ? ' · <strong style="color:#e67e22;">📞 ' + needCall + ' need a call</strong>' : '');
-        const badge = (st) => st === 'confirmed' ? '<span style="color:#2ecc71; font-weight:600;">✅ Confirmed</span>' : st === 'declined' ? '<span style="color:#e74c3c;">✖ Declined</span>' : '<span style="color:var(--text-muted);">⏳ Pending</span>';
-        list.innerHTML =
-          '<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr style="text-align:left; color:var(--text-muted);">' +
-          '<th style="padding:7px 10px;">Team</th><th style="padding:7px 8px;">Confirm</th><th style="padding:7px 8px;">Paid</th><th style="padding:7px 8px;">Game-time request</th><th style="padding:7px 8px;">Phone</th><th style="padding:7px 8px;"></th>' +
-          '</tr></thead><tbody>' +
-          evtOutreachRows.map(r => {
-            const callFlag = (r.confirm_status === 'pending' && (r.confirm_sent_count || 0) > 0);
-            return '<tr style="border-top:1px solid var(--border);' + (callFlag ? ' background:#fdf1e7;' : '') + '">' +
-            '<td style="padding:7px 10px; font-weight:600;">' + (r.team_name || '-') + (r.manager_name ? '<div style="font-weight:400; color:var(--text-muted);">' + r.manager_name + '</div>' : '') + '</td>' +
-            '<td style="padding:7px 8px;">' + badge(r.confirm_status) + '</td>' +
-            '<td style="padding:7px 8px;">' + (r.paid ? '<span style="color:#2ecc71;">Paid</span>' : '<span style="color:var(--warning);">Unpaid</span>') + '</td>' +
-            '<td style="padding:7px 8px; color:var(--text-secondary);">' + (r.game_time_request || '') + '</td>' +
-            '<td style="padding:7px 8px;">' + (r.phone ? '<a href="tel:' + r.phone + '" style="color:var(--blue-bright);">' + r.phone + '</a>' : '—') + '</td>' +
-            '<td style="padding:7px 8px;">' + (callFlag ? '<span style="font-size:10px; color:#e67e22; font-weight:700;">📞 CALL</span>' : '') + '</td>' +
-          '</tr>'; }).join('') + '</tbody></table>';
-      } catch (err) { summary.textContent = 'Could not load the tracker.'; }
+        const map = {};
+        (data.rows || []).forEach(r => { if (r.usssa_team_id != null) map[String(r.usssa_team_id)] = r; });
+        evtOutreachMap = map;
+        evtRenderTeams(evtTeamsCache, eventId);
+      } catch (e) { /* backend may be warming up */ }
     }
 
-    async function evtOutreachSync(eventId) {
+    async function evtRefreshStatus() {
+      var eventId = evtEventIdCache;
+      if (!eventId) return;
       try {
         await fetch(API_BASE + '/api/ec/outreach/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_id: eventId }) });
-        if (typeof showToast === 'function') showToast('↻ Tracker refreshed');
-        evtLoadOutreach(eventId);
-      } catch (err) { if (typeof showToast === 'function') showToast('❌ ' + err.message); }
+        evtOutreachLoadedFor = null;
+        await evtLoadOutreachMap(eventId);
+        if (typeof showToast === 'function') showToast('↻ Status refreshed');
+      } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + e.message); }
     }
 
-    function evtExportOutreach(eventId) {
-      if (!evtOutreachRows.length) { if (typeof showToast === 'function') showToast('Nothing to export yet'); return; }
+    // Export the whole master sheet (roster + group + confirm/paid/game-time + extra contacts count)
+    function evtExportOutreach() {
+      if (!evtTeamsCache.length) { if (typeof showToast === 'function') showToast('Nothing to export yet'); return; }
       const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-      const header = ['Team', 'Coach', 'Email', 'Phone', 'Confirm Status', 'Paid', 'Game-time Request', 'Confirm Sends', 'Last Sent'];
+      const header = ['Age', 'Class', 'Team', 'Coach', 'Email', 'Phone', 'Confirm', 'Paid', 'Game-time Request', 'Extra Contacts'];
       const lines = [header.map(esc).join(',')];
-      evtOutreachRows.forEach(r => {
-        lines.push([r.team_name, r.manager_name, r.email, r.phone, r.confirm_status, r.paid ? 'Paid' : 'Unpaid', r.game_time_request, r.confirm_sent_count || 0, r.confirm_last_sent_at || ''].map(esc).join(','));
+      evtTeamsCache.forEach(t => {
+        const o = evtOutreachFor(t);
+        const cs = o ? (o.confirm_status === 'confirmed' ? 'Confirmed' : (o.confirm_status === 'declined' ? 'Declined' : 'Not yet')) : 'Not yet';
+        const paid = o ? !!o.paid : (/paid|complete/i.test(t.payment_status || '') && !/unpaid|not/i.test(t.payment_status || ''));
+        const extra = (evtExtraContacts[evtTeamMatchKey(t)] || []).map(c => (c.role || '') + ': ' + (c.contact_name || '') + (c.phone ? ' ' + c.phone : '') + (c.email ? ' ' + c.email : '')).join(' | ');
+        lines.push([evtAge(t), evtClassLabel(evtClass(t)), t.team_name, t.manager_name, t.email, t.manager_phone, cs, paid ? 'Paid' : 'Unpaid', (o && o.game_time_request) || '', extra].map(esc).join(','));
       });
       const evName = (currentEventDetail && currentEventDetail.event && (currentEventDetail.event.name || currentEventDetail.event.event_name)) || 'event';
       const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = evName.replace(/[^a-z0-9]+/gi, '_') + '_responses.csv';
+      a.download = evName.replace(/[^a-z0-9]+/gi, '_') + '_teams.csv';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       URL.revokeObjectURL(a.href);
-      if (typeof showToast === 'function') showToast('⬇️ Exported ' + evtOutreachRows.length + ' rows');
+      if (typeof showToast === 'function') showToast('⬇️ Exported ' + evtTeamsCache.length + ' teams');
     }
 
     async function evtSendAll(type) {
@@ -10788,7 +10782,7 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error || 'Send failed');
         if (typeof showToast === 'function') showToast('📤 Sent to ' + (data.sent || 0) + ' of ' + (data.targeted || 0) + ' teams (' + (data.smsOk || 0) + ' SMS, ' + (data.emailOk || 0) + ' email)');
-        evtLoadOutreach(eventId);
+        evtOutreachLoadedFor = null; evtLoadOutreachMap(eventId);
       } catch (err) { if (typeof showToast === 'function') showToast('❌ ' + err.message); }
     }
 
