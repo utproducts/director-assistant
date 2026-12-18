@@ -1560,6 +1560,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
           Settings
         </div>
+        <div class="nav-item" onclick="switchPage('branding', this)" data-role="admin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          Branding
+        </div>
         <!-- Hidden pages kept for backwards compat -->
         <div class="nav-item" onclick="switchPage('contacts', this)" style="display:none;"></div>
         <div class="nav-item" onclick="switchPage('teams', this)" style="display:none;"></div>
@@ -2968,6 +2972,18 @@
         <div class="card" style="padding:0; overflow:hidden;">
           <div id="mcTableWrap" style="overflow-x:auto;"></div>
         </div>
+      </div>
+
+      <!-- ===== BRANDING ===== -->
+      <div class="page-section" id="page-branding">
+        <div class="page-header">
+          <div><h1>Branding</h1><p>Logos &amp; marketing images for your emails and designs — upload once, reuse anywhere</p></div>
+          <button class="btn btn-primary btn-sm" onclick="brUploadModal()">⬆️ Upload Logo / Image</button>
+        </div>
+        <div class="card" style="padding:14px; margin-bottom:16px;">
+          <div style="font-size:12px; color:var(--text-muted);">Uploads get a public image URL you can drop straight into an email (<code>&lt;img src="…"&gt;</code>) or any design. USSSA logo, sponsor logos, event graphics, headshots — anything you reuse.</div>
+        </div>
+        <div id="brGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:14px;"></div>
       </div>
 
       <!-- ===== SOCIAL MEDIA STUDIO ===== -->
@@ -7188,6 +7204,9 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
       }
       if (page === 'marketing-contacts' && typeof mcLoad === 'function') {
         mcLoad();
+      }
+      if (page === 'branding' && typeof brLoad === 'function') {
+        brLoad();
       }
     }
 
@@ -12393,6 +12412,124 @@ async function addNewUser() {
         meTemplates();
         meLoadTemplateSelect();
       } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + e.message); }
+    }
+
+    // ========================================================================
+    // BRANDING — logo / image asset library (Supabase Storage + branding_assets)
+    // ========================================================================
+    var brAssets = [];
+    async function brLoad() {
+      var grid = document.getElementById('brGrid'); if (!grid) return;
+      grid.innerHTML = '<div style="color:var(--text-muted); padding:20px;">Loading…</div>';
+      try {
+        var r = await sb.from('branding_assets').select('*').order('created_at', { ascending: false });
+        if (r.error) throw r.error;
+        brAssets = r.data || [];
+        brRender();
+      } catch (e) {
+        grid.innerHTML = '<div style="color:var(--text-muted); padding:20px;">Could not load — run the add-branding.sql migration in Supabase first.</div>';
+      }
+    }
+    function brRender() {
+      var grid = document.getElementById('brGrid'); if (!grid) return;
+      if (!brAssets.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; color:var(--text-muted); padding:40px;">No logos yet. Click <strong>⬆️ Upload Logo / Image</strong> to add your first.</div>';
+        return;
+      }
+      var checker = 'background-image:linear-gradient(45deg,#e8ecf2 25%,transparent 25%),linear-gradient(-45deg,#e8ecf2 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e8ecf2 75%),linear-gradient(-45deg,transparent 75%,#e8ecf2 75%);background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0;';
+      grid.innerHTML = brAssets.map(function (a) {
+        return '<div class="card" style="padding:0; overflow:hidden;">' +
+          '<div style="' + checker + ' padding:16px; display:flex; align-items:center; justify-content:center; height:150px;">' +
+            '<img src="' + a.url + '" alt="' + (a.name || '').replace(/"/g, '&quot;') + '" style="max-width:100%; max-height:118px; object-fit:contain;">' +
+          '</div>' +
+          '<div style="padding:12px;">' +
+            '<div style="font-weight:700; font-size:14px;">' + (a.name || 'Untitled') + '</div>' +
+            (a.description ? '<div style="font-size:12px; color:var(--text-muted); margin-top:2px;">' + a.description + '</div>' : '') +
+            '<div style="font-size:11px; color:var(--text-muted); margin-top:4px;">' + (a.width && a.height ? a.width + '×' + a.height : '') + (a.mime ? ' · ' + a.mime.replace('image/', '').toUpperCase() : '') + '</div>' +
+            '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">' +
+              '<button class="btn btn-secondary btn-sm" onclick="brCopyUrl(\'' + a.id + '\')">📋 Copy URL</button>' +
+              '<a class="btn btn-secondary btn-sm" href="' + a.url + '" download target="_blank" style="text-decoration:none;">⬇️ Download</a>' +
+              '<button class="btn btn-secondary btn-sm" onclick="brDelete(\'' + a.id + '\')" style="color:#e74c3c;">🗑</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+    function brCopyUrl(id) {
+      var a = brAssets.find(function (x) { return String(x.id) === String(id); }); if (!a) return;
+      navigator.clipboard.writeText(a.url).then(function () { if (typeof showToast === 'function') showToast('📋 URL copied'); }, function () {
+        window.prompt('Copy this URL:', a.url);
+      });
+    }
+    function brUploadModal() {
+      var ov = document.createElement('div');
+      ov.id = 'brModal';
+      ov.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:10001; display:flex; align-items:center; justify-content:center; padding:20px;';
+      ov.innerHTML = '<div style="background:var(--navy); border:1px solid var(--border); border-radius:12px; padding:22px; width:520px; max-width:100%;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;"><h3 style="margin:0; font-size:17px;">⬆️ Upload logo / image</h3>' +
+          '<button onclick="document.getElementById(\'brModal\').remove()" style="background:none; border:1px solid var(--border); border-radius:8px; width:32px; height:32px; cursor:pointer; color:var(--text-muted);">✕</button></div>' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Image file (PNG, JPG, SVG)</label>' +
+        '<input type="file" id="brFile" accept="image/*" style="width:100%; margin:6px 0 12px; font-size:13px; color:var(--text-muted);">' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Name</label>' +
+        '<input type="text" id="brName" placeholder="e.g. USSSA Florida logo" style="width:100%; padding:9px 11px; margin:6px 0 12px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Description (optional)</label>' +
+        '<input type="text" id="brDesc" placeholder="e.g. Full-color · use on light backgrounds" style="width:100%; padding:9px 11px; margin:6px 0 12px; background:var(--navy-light); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+        '<div id="brStatus" style="font-size:12px; color:var(--text-muted); min-height:16px; margin-bottom:10px;"></div>' +
+        '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
+          '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'brModal\').remove()">Cancel</button>' +
+          '<button class="btn btn-primary btn-sm" id="brUploadBtn" onclick="brDoUpload()">Upload</button>' +
+        '</div></div>';
+      document.body.appendChild(ov);
+      ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
+    }
+    function brReadDimensions(file) {
+      return new Promise(function (resolve) {
+        try {
+          var url = URL.createObjectURL(file);
+          var img = new Image();
+          img.onload = function () { resolve({ w: img.naturalWidth, h: img.naturalHeight }); URL.revokeObjectURL(url); };
+          img.onerror = function () { resolve({ w: null, h: null }); URL.revokeObjectURL(url); };
+          img.src = url;
+        } catch (e) { resolve({ w: null, h: null }); }
+      });
+    }
+    async function brDoUpload() {
+      var fileEl = document.getElementById('brFile');
+      var file = fileEl && fileEl.files && fileEl.files[0];
+      var status = document.getElementById('brStatus');
+      if (!file) { if (status) status.textContent = 'Pick an image file first.'; return; }
+      var name = (document.getElementById('brName') || {}).value.trim() || file.name;
+      var desc = (document.getElementById('brDesc') || {}).value.trim();
+      var btn = document.getElementById('brUploadBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Uploading…'; }
+      try {
+        var dims = await brReadDimensions(file);
+        var safe = file.name.replace(/[^a-z0-9._-]+/gi, '_');
+        var path = 'logos/' + Date.now() + '_' + safe;
+        var up = await sb.storage.from('branding').upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type });
+        if (up.error) throw up.error;
+        var pub = sb.storage.from('branding').getPublicUrl(path);
+        var url = pub.data.publicUrl;
+        var ins = await sb.from('branding_assets').insert({ name: name, description: desc, url: url, path: path, mime: file.type, width: dims.w, height: dims.h }).select().single();
+        if (ins.error) throw ins.error;
+        if (typeof showToast === 'function') showToast('✅ Uploaded');
+        var m = document.getElementById('brModal'); if (m) m.remove();
+        brLoad();
+      } catch (e) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Upload'; }
+        if (status) status.textContent = '❌ ' + (e.message || 'Upload failed — check the branding bucket migration');
+      }
+    }
+    async function brDelete(id) {
+      var a = brAssets.find(function (x) { return String(x.id) === String(id); }); if (!a) return;
+      if (!window.confirm('Delete "' + (a.name || 'this asset') + '"?')) return;
+      try {
+        if (a.path) await sb.storage.from('branding').remove([a.path]);
+        await sb.from('branding_assets').delete().eq('id', id);
+        brAssets = brAssets.filter(function (x) { return String(x.id) !== String(id); });
+        brRender();
+        if (typeof showToast === 'function') showToast('🗑 Deleted');
+      } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + (e.message || 'Delete failed')); }
     }
 
     // ── Repoint the Email Builder entry points to the clean editor ──
