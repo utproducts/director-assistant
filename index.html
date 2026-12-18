@@ -2895,102 +2895,46 @@
         <!-- EDITOR VIEW -->
         <div id="ebEditorView" style="display:none;">
           <!-- Editor top bar -->
-          <div style="display:flex; align-items:center; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:18px; flex-wrap:wrap;">
             <button class="btn btn-secondary btn-sm" onclick="ebBackToList()" style="font-size:14px; padding:10px 18px;">← Back</button>
-            <input type="text" id="ebCampaignName" placeholder="Campaign name..." style="flex:1; min-width:200px; padding:10px 16px; background:var(--navy); border:2px solid var(--border); border-radius:8px; color:var(--text-primary); font-family:'DM Sans',sans-serif; font-size:15px; font-weight:600;">
-            <button class="btn btn-secondary btn-sm" onclick="ebPreviewFull()" style="font-size:14px; padding:10px 18px;">👁 Preview</button>
-            <button class="btn btn-blue btn-sm" onclick="ebSaveDraft()" style="font-size:14px; padding:10px 20px;">💾 Save Draft</button>
-            <button class="btn btn-secondary btn-sm" onclick="ebSaveAsTemplate()" style="font-size:14px; padding:10px 18px;">📋 Save as Template</button>
-            <button class="btn btn-secondary btn-sm" onclick="ebSchedule()" style="font-size:14px; padding:10px 18px;">📅 Schedule</button>
-            <button class="btn btn-sm" id="ebSendBtn" onclick="ebSendCampaign()" style="font-size:14px; padding:10px 20px; background:#cc0000; color:#fff; border:none; border-radius:8px; opacity:0.5; cursor:not-allowed;" disabled>🔒 Send</button>
+            <input type="text" id="meName" placeholder="Campaign name (internal)..." style="flex:1; min-width:200px; padding:10px 16px; background:var(--navy); border:2px solid var(--border); border-radius:8px; color:var(--text-primary); font-family:'DM Sans',sans-serif; font-size:15px; font-weight:600;">
+            <span id="meStatus" style="font-size:11px; font-weight:700; padding:4px 10px; border-radius:999px; background:var(--navy); color:var(--text-muted);">Draft</span>
+            <button class="btn btn-secondary btn-sm" onclick="meDelete()" style="font-size:14px; padding:10px 16px; color:#e74c3c;">🗑 Delete</button>
+            <button class="btn btn-blue btn-sm" onclick="meSaveDraft()" style="font-size:14px; padding:10px 18px;">💾 Save Draft</button>
+            <button class="btn btn-secondary btn-sm" onclick="meSendTest()" style="font-size:14px; padding:10px 18px;">✉️ Send test to me</button>
+            <button class="btn btn-secondary btn-sm" onclick="meSchedule()" style="font-size:14px; padding:10px 18px;">📅 Schedule</button>
+            <button class="btn btn-primary btn-sm" onclick="meSendNow()" style="font-size:14px; padding:10px 20px;">📨 Send now</button>
           </div>
-
-          <div style="display:grid; grid-template-columns:280px 1fr 320px; gap:16px; min-height:calc(100vh - 200px);">
-
-            <!-- LEFT: Block palette + settings -->
-            <div style="display:flex; flex-direction:column; gap:12px;">
-              <!-- Subject -->
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start;">
+            <!-- LEFT: form -->
+            <div style="display:flex; flex-direction:column; gap:14px;">
               <div class="card" style="padding:16px;">
-                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:8px;">Subject Line</label>
-                <input type="text" id="ebSubject" placeholder="Enter email subject..." style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-family:'DM Sans',sans-serif; font-size:14px;">
-                <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">Tags: {{coach_first_name}}, {{team_name}}, {{age_group}}</div>
+                <label style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">Start from template</label>
+                <select id="meTemplateSel" onchange="meApplyTemplateSel()" style="width:100%; margin-top:6px; padding:10px; background:var(--navy); border:1px solid var(--border); border-radius:8px; color:var(--text-primary); font-size:14px;"><option value="">— Blank —</option></select>
+                <label style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-top:14px;">Subject line</label>
+                <input type="text" id="meSubject" oninput="meRenderPreview()" placeholder="Enter email subject..." style="width:100%; margin-top:6px; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:8px; color:var(--text-primary); font-size:14px;">
+                <label style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-top:14px;">Email body (HTML)</label>
+                <div style="font-size:11px; color:var(--text-muted); margin:4px 0;">Merge tags: {{first_name}}, {{coach_first_name}}, {{team_name}}, {{age_group}}</div>
+                <textarea id="meBody" oninput="meRenderPreview()" rows="16" placeholder="Write your email — plain text or HTML. Line breaks become paragraphs." style="width:100%; padding:11px 12px; background:var(--navy); border:1px solid var(--border); border-radius:8px; color:var(--text-primary); font-family:ui-monospace,monospace; font-size:12.5px; resize:vertical;"></textarea>
+                <button class="btn btn-secondary btn-sm" onclick="meSaveAsTemplate()" style="margin-top:10px; font-size:13px;">📋 Save as Template</button>
               </div>
-
               <!-- Audience -->
               <div class="card" style="padding:16px;">
-                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:10px;">Audience</label>
-                <!-- Mode toggle: filter a segment, or paste specific addresses -->
-                <div style="display:flex; gap:6px; margin-bottom:12px;">
-                  <button type="button" id="ebAudSegBtn" class="btn btn-sm btn-primary" style="flex:1; font-size:12px; padding:7px;" onclick="ebSetAudienceMode('segment')">🎯 Segment</button>
-                  <button type="button" id="ebAudIndBtn" class="btn btn-sm btn-secondary" style="flex:1; font-size:12px; padding:7px;" onclick="ebSetAudienceMode('individual')">✍️ Specific</button>
-                </div>
-
-                <!-- SEGMENT mode -->
-                <div id="ebAudSegment">
-                  <div style="font-size:11px; color:var(--text-muted); margin-bottom:10px; line-height:1.4;">Targets your event contacts (same source as CRM).</div>
-                  <div style="margin-bottom:8px;">
-                    <label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:3px;">State</label>
-                    <select id="ebFilterState" onchange="ebUpdateRecipientCount()" style="width:100%; padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">
-                      <option value="">All States</option>
-                    </select>
-                  </div>
-                  <div style="margin-bottom:12px;">
-                    <label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:3px;">Sport</label>
-                    <select id="ebFilterSport" onchange="ebUpdateRecipientCount()" style="width:100%; padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">
-                      <option value="">All Sports</option>
-                      <option value="baseball">⚾ Baseball</option>
-                      <option value="fastpitch">🥎 Fastpitch</option>
-                    </select>
-                  </div>
-                </div>
-
-                <!-- INDIVIDUAL mode -->
-                <div id="ebAudIndividual" style="display:none;">
-                  <label style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:3px;">Paste email addresses</label>
-                  <textarea id="ebIndividualEmails" oninput="ebUpdateRecipientCount()" placeholder="coach1@email.com, coach2@email.com — separate with commas, spaces, or new lines" style="width:100%; min-height:130px; padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; font-family:'DM Sans',sans-serif; resize:vertical;"></textarea>
-                </div>
-
-                <div style="background:#1a2744; border-radius:8px; padding:12px; text-align:center; margin-top:10px;">
-                  <div style="font-size:30px; font-weight:800; color:#fff;" id="ebRecipientCount">—</div>
-                  <div style="font-size:11px; color:var(--text-muted);">recipients</div>
-                </div>
-              </div>
-
-              <!-- Block palette -->
-              <div class="card" style="padding:16px;">
-                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:10px;">Add Content Block</label>
+                <label style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:8px;">Audience — from your Contacts</label>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                  <button class="eb-add-btn" onclick="ebAddBlock('logo')">🖼 Logo</button>
-                  <button class="eb-add-btn" onclick="ebAddBlock('image')">📷 Image</button>
-                  <button class="eb-add-btn" onclick="ebAddBlock('header')">📢 Header</button>
-                  <button class="eb-add-btn" onclick="ebAddBlock('text')">📝 Text</button>
-                  <button class="eb-add-btn" onclick="ebAddBlock('button')">🔗 Button</button>
-                  <button class="eb-add-btn" onclick="ebAddBlock('divider')">— Divider</button>
-                  <button class="eb-add-btn" onclick="ebAddBlock('spacer')">↕ Spacer</button>
-                  <button class="eb-add-btn" onclick="ebAddBlock('footer')">📄 Footer</button>
+                  <select id="meAudType" onchange="meAudienceCount()" style="padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="">All types</option><option value="coach">Coaches</option><option value="director">Directors</option></select>
+                  <select id="meAudSport" onchange="meAudienceCount()" style="padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="">All sports</option></select>
+                  <select id="meAudAge" onchange="meAudienceCount()" style="padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="">All ages</option></select>
+                  <select id="meAudClass" onchange="meAudienceCount()" style="padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="">All classes</option></select>
+                  <select id="meAudState" onchange="meAudienceCount()" style="padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"><option value="">All states</option></select>
                 </div>
+                <div style="margin-top:12px; text-align:center;"><span style="font-size:34px; font-weight:800; color:var(--text-primary);" id="meAudCount">—</span><div style="font-size:12px; color:var(--text-muted);">recipients with an email</div></div>
               </div>
             </div>
-
-            <!-- CENTER: Canvas -->
-            <div style="background:#e8eaf0; border-radius:12px; padding:20px; overflow-y:auto; min-height:600px;">
-              <div style="max-width:600px; margin:0 auto;">
-                <div id="ebCanvas" style="background:#fff; border-radius:6px; overflow:hidden; box-shadow:0 4px 20px rgba(0,0,0,0.15); min-height:400px;">
-                  <div id="ebEmptyState" style="padding:60px 20px; text-align:center; color:#999;">
-                    <div style="font-size:40px; margin-bottom:12px;">✉️</div>
-                    <div style="font-size:16px; font-weight:600; margin-bottom:6px;">Your email is empty</div>
-                    <div style="font-size:13px;">Click blocks on the left to add content</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- RIGHT: Block editor panel -->
-            <div class="card" style="padding:0; overflow:hidden; height:fit-content; position:sticky; top:20px;">
-              <div style="padding:14px 16px; border-bottom:1px solid var(--border); font-size:13px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">Edit Block</div>
-              <div id="ebBlockEditor" style="padding:16px;">
-                <div style="text-align:center; color:var(--text-muted); padding:30px 0; font-size:13px;">Click a block in the canvas to edit it</div>
-              </div>
+            <!-- RIGHT: live preview -->
+            <div class="card" style="padding:16px; position:sticky; top:20px;">
+              <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:10px;">Live preview</div>
+              <div id="mePreview" style="background:#fff; border-radius:8px; overflow:hidden; border:1px solid var(--border); max-height:70vh; overflow-y:auto;"></div>
             </div>
           </div>
         </div>
@@ -12126,6 +12070,341 @@ async function addNewUser() {
         rtLoadData();
       }
     }, 10 * 60 * 1000);
+
+    // ========================================================================
+    // MARKETING EMAIL — clean HTML editor + live preview + Contacts audience
+    // (redefines the Email Builder entry points; block-editor code above is unused)
+    // ========================================================================
+    var meEditId = null;        // campaign/template id being edited (null = new)
+    var meEditMode = 'campaign'; // 'campaign' | 'template'
+
+    function meBodyToHtml(raw) {
+      raw = raw || '';
+      if (/<[a-z][\s\S]*>/i.test(raw)) return raw; // already HTML
+      var esc = raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return esc.split(/\n{2,}/).map(function (p) { return '<p style="margin:0 0 14px;">' + p.replace(/\n/g, '<br>') + '</p>'; }).join('');
+    }
+    function meWrap(raw) {
+      var body = meBodyToHtml(raw);
+      return '<!--RAW:' + encodeURIComponent(raw || '') + '-->' +
+        '<div style="max-width:600px;margin:0 auto;font-family:Arial,Helvetica,sans-serif;color:#1a2234;">' +
+          '<div style="background:#0a1f44;padding:22px;text-align:center;border-radius:10px 10px 0 0;">' +
+            '<div style="color:#fff;font-size:22px;font-weight:800;letter-spacing:1px;">USSSA <span style="color:#e11d2a;">FLORIDA</span></div>' +
+            '<div style="color:#9fb0d0;font-size:11px;letter-spacing:2px;text-transform:uppercase;margin-top:3px;">Baseball &amp; Fastpitch</div>' +
+          '</div>' +
+          '<div style="height:4px;background:#e11d2a;"></div>' +
+          '<div style="padding:26px 24px;font-size:15px;line-height:1.65;background:#fff;">' + body + '</div>' +
+          '<div style="background:#f1f4f9;padding:16px;text-align:center;font-size:11px;color:#8595ad;border-radius:0 0 10px 10px;">USSSA Florida</div>' +
+        '</div>';
+    }
+    function meExtractRaw(html) {
+      if (!html) return '';
+      var m = html.match(/<!--RAW:([\s\S]*?)-->/);
+      if (m) { try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
+      return html; // fallback: show stored html
+    }
+    function meSampleMerge(html) {
+      return (html || '')
+        .replace(/\{\{\s*(first_name|coach_first_name)\s*\}\}/gi, 'Coach')
+        .replace(/\{\{\s*team_name\s*\}\}/gi, 'Thunder 10U')
+        .replace(/\{\{\s*age_group\s*\}\}/gi, '10U');
+    }
+    function meRenderPreview() {
+      var raw = (document.getElementById('meBody') || {}).value || '';
+      var subj = (document.getElementById('meSubject') || {}).value || '';
+      var el = document.getElementById('mePreview');
+      if (!el) return;
+      el.innerHTML = '<div style="padding:10px 14px;background:#f1f4f9;border-bottom:1px solid #e2e8f0;font-size:12px;color:#64748b;">Subject: <strong style="color:#1a2234;">' + meSampleMerge(subj.replace(/</g, '&lt;')) + '</strong></div>' + meSampleMerge(meWrap(raw).replace(/<!--RAW:[\s\S]*?-->/, ''));
+    }
+
+    async function meEnsureContacts() {
+      if (typeof mcAll !== 'undefined' && mcAll.length) return;
+      if (typeof mcLoad === 'function') { try { await mcLoad(); } catch (e) {} }
+    }
+    function meFillSel(id, values, label) {
+      var el = document.getElementById(id); if (!el) return;
+      var cur = el.value;
+      el.innerHTML = '<option value="">' + label + '</option>' + values.map(function (v) { return '<option value="' + v.replace(/"/g, '') + '">' + v + '</option>'; }).join('');
+      if (values.indexOf(cur) >= 0) el.value = cur;
+    }
+    function meUniq(field) {
+      var s = {}; (mcAll || []).forEach(function (c) { var v = (c[field] || '').toString().trim(); if (v) s[v] = 1; });
+      return Object.keys(s).sort();
+    }
+    function mePopulateAudience() {
+      meFillSel('meAudSport', meUniq('sport'), 'All sports');
+      meFillSel('meAudAge', meUniq('age_group'), 'All ages');
+      meFillSel('meAudClass', meUniq('class_name'), 'All classes');
+      meFillSel('meAudState', meUniq('state'), 'All states');
+    }
+    function meAudFilter() {
+      return {
+        contact_type: (document.getElementById('meAudType') || {}).value || '',
+        sport: (document.getElementById('meAudSport') || {}).value || '',
+        age_group: (document.getElementById('meAudAge') || {}).value || '',
+        class_name: (document.getElementById('meAudClass') || {}).value || '',
+        state: (document.getElementById('meAudState') || {}).value || ''
+      };
+    }
+    async function meAudienceCount() {
+      var el = document.getElementById('meAudCount'); if (el) el.textContent = '…';
+      var f = meAudFilter();
+      var qs = Object.keys(f).filter(function (k) { return f[k]; }).map(function (k) { return k + '=' + encodeURIComponent(f[k]); }).join('&');
+      try {
+        var r = await fetch(API_BASE + '/api/email/marketing-count' + (qs ? '?' + qs : ''));
+        var d = await r.json();
+        if (el) el.textContent = (d.total || 0).toLocaleString();
+      } catch (e) { if (el) el.textContent = '?'; }
+    }
+
+    async function meOpenEditor(record, mode) {
+      meEditMode = mode || 'campaign';
+      meEditId = record && record.id ? record.id : null;
+      document.getElementById('ebListView').style.display = 'none';
+      document.getElementById('ebCalendarView').style.display = 'none';
+      document.getElementById('ebEditorView').style.display = 'block';
+      var raw = record ? meExtractRaw(record.html_content) : '';
+      document.getElementById('meName').value = (record && record.name) || '';
+      document.getElementById('meSubject').value = (record && record.subject) || '';
+      document.getElementById('meBody').value = raw;
+      var badge = document.getElementById('meStatus');
+      if (badge) {
+        var st = meEditMode === 'template' ? 'Template' : ((record && record.status) ? record.status : 'Draft');
+        badge.textContent = st.charAt(0).toUpperCase() + st.slice(1);
+      }
+      // audience filters from saved target_filter
+      await meEnsureContacts();
+      mePopulateAudience();
+      var tf = (record && record.target_filter) || {};
+      ['meAudType:contact_type', 'meAudSport:sport', 'meAudAge:age_group', 'meAudClass:class_name', 'meAudState:state'].forEach(function (pair) {
+        var p = pair.split(':'); var el = document.getElementById(p[0]); if (el) el.value = tf[p[1]] || '';
+      });
+      await meLoadTemplateSelect();
+      meAudienceCount();
+      meRenderPreview();
+    }
+    function meNewCampaign() { meOpenEditor(null, 'campaign'); }
+    function meNewTemplate() { document.getElementById('meTplModal') && document.getElementById('meTplModal').remove(); meOpenEditor(null, 'template'); }
+
+    async function meLoadTemplateSelect() {
+      var sel = document.getElementById('meTemplateSel'); if (!sel) return;
+      try {
+        var r = await fetch(API_BASE + '/api/email/campaigns');
+        var all = await r.json();
+        meTemplatesCache = (all || []).filter(function (c) { return c.status === 'template'; });
+        sel.innerHTML = '<option value="">— Blank —</option>' + meTemplatesCache.map(function (t) { return '<option value="' + t.id + '">' + (t.name || 'Untitled').replace(/</g, '') + '</option>'; }).join('');
+      } catch (e) {}
+    }
+    var meTemplatesCache = [];
+    function meApplyTemplateSel() {
+      var id = (document.getElementById('meTemplateSel') || {}).value;
+      if (!id) return;
+      var t = meTemplatesCache.find(function (x) { return String(x.id) === String(id); });
+      if (!t) return;
+      document.getElementById('meSubject').value = t.subject || '';
+      document.getElementById('meBody').value = meExtractRaw(t.html_content);
+      meRenderPreview();
+      if (typeof showToast === 'function') showToast('Loaded template — edit, then save or send');
+    }
+
+    function meCampaignPayload(status) {
+      var raw = (document.getElementById('meBody') || {}).value || '';
+      return {
+        name: (document.getElementById('meName') || {}).value || 'Untitled',
+        subject: (document.getElementById('meSubject') || {}).value || '',
+        html_content: meWrap(raw),
+        audience_type: 'marketing',
+        target_filter: meAudFilter(),
+        status: status
+      };
+    }
+    async function mePersist(status) {
+      var payload = meCampaignPayload(status);
+      var url = API_BASE + '/api/email/campaigns' + (meEditId ? '/' + meEditId : '');
+      var method = meEditId ? 'PUT' : 'POST';
+      var r = await fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!r.ok) { var e = await r.json().catch(function () { return {}; }); throw new Error(e.error || 'Save failed'); }
+      var d = await r.json();
+      if (!meEditId && d && d.id) meEditId = d.id;
+      return d;
+    }
+    async function meSaveDraft() {
+      try {
+        await mePersist(meEditMode === 'template' ? 'template' : 'draft');
+        if (typeof showToast === 'function') showToast('💾 Saved');
+        var b = document.getElementById('meStatus'); if (b && meEditMode !== 'template') b.textContent = 'Draft';
+      } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + e.message); }
+    }
+    async function meSaveAsTemplate() {
+      var raw = (document.getElementById('meBody') || {}).value || '';
+      if (!raw.trim()) { if (typeof showToast === 'function') showToast('⚠️ Write the email first'); return; }
+      var name = prompt('Template name:', (document.getElementById('meName') || {}).value || '');
+      if (!name) return;
+      try {
+        await fetch(API_BASE + '/api/email/campaigns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, subject: (document.getElementById('meSubject') || {}).value || '', html_content: meWrap(raw), audience_type: 'marketing', status: 'template' }) });
+        if (typeof showToast === 'function') showToast('📋 Saved to Template Library');
+        meLoadTemplateSelect();
+      } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + e.message); }
+    }
+    async function meSendTest() {
+      var raw = (document.getElementById('meBody') || {}).value || '';
+      var subject = (document.getElementById('meSubject') || {}).value || '';
+      if (!subject || !raw.trim()) { if (typeof showToast === 'function') showToast('⚠️ Add a subject and body first'); return; }
+      var to = prompt('Send a test to which email address?', '');
+      if (!to) return;
+      try {
+        var r = await fetch(API_BASE + '/api/email/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, subject: '[TEST] ' + subject, html_content: meSampleMerge(meWrap(raw)) }) });
+        var d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'Test failed');
+        if (typeof showToast === 'function') showToast('✉️ Test sent to ' + to);
+      } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + e.message); }
+    }
+    async function meSchedule() {
+      var subject = (document.getElementById('meSubject') || {}).value || '';
+      var raw = (document.getElementById('meBody') || {}).value || '';
+      if (!subject || !raw.trim()) { if (typeof showToast === 'function') showToast('⚠️ Add a subject and body first'); return; }
+      var when = prompt('Schedule date & time (YYYY-MM-DD HH:MM, your local time):', '');
+      if (!when) return;
+      var dt = new Date(when.replace(' ', 'T'));
+      if (isNaN(dt.getTime())) { if (typeof showToast === 'function') showToast('⚠️ Could not read that date'); return; }
+      try {
+        var payload = meCampaignPayload('scheduled');
+        payload.scheduled_at = dt.toISOString();
+        var url = API_BASE + '/api/email/campaigns' + (meEditId ? '/' + meEditId : '');
+        var r = await fetch(url, { method: meEditId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (!r.ok) { var e = await r.json().catch(function () { return {}; }); throw new Error(e.error || 'Schedule failed'); }
+        var d = await r.json(); if (!meEditId && d && d.id) meEditId = d.id;
+        if (typeof showToast === 'function') showToast('📅 Scheduled for ' + dt.toLocaleString());
+        var b = document.getElementById('meStatus'); if (b) b.textContent = 'Scheduled';
+      } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + e.message); }
+    }
+    async function meSendNow() {
+      var subject = (document.getElementById('meSubject') || {}).value || '';
+      var raw = (document.getElementById('meBody') || {}).value || '';
+      if (!subject || !raw.trim()) { if (typeof showToast === 'function') showToast('⚠️ Add a subject and body first'); return; }
+      var count = (document.getElementById('meAudCount') || {}).textContent || '?';
+      if (!window.confirm('Send "' + subject + '" to ' + count + ' recipients now?\n\nThis sends real emails. Unsubscribed contacts are skipped.')) return;
+      try {
+        var r = await fetch(API_BASE + '/api/email/send', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: (document.getElementById('meName') || {}).value || 'Campaign', subject: subject, html_content: meWrap(raw), audience_type: 'marketing', audience_mode: 'marketing', target_filter: meAudFilter() })
+        });
+        var d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'Send failed');
+        if (typeof showToast === 'function') showToast('📨 Sent to ' + (d.sent || 0) + ' of ' + (d.total || 0));
+        var b = document.getElementById('meStatus'); if (b) b.textContent = 'Sent';
+        ebBackToList();
+      } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + e.message); }
+    }
+    async function meDelete() {
+      if (!meEditId) { ebBackToList(); return; }
+      if (!window.confirm('Delete this ' + meEditMode + '?')) return;
+      try { await fetch(API_BASE + '/api/email/campaigns/' + meEditId, { method: 'DELETE' }); if (typeof showToast === 'function') showToast('🗑 Deleted'); ebBackToList(); }
+      catch (e) { if (typeof showToast === 'function') showToast('❌ ' + e.message); }
+    }
+
+    // Template library modal (Preview / Edit / New)
+    async function meTemplates() {
+      var r, all;
+      try { r = await fetch(API_BASE + '/api/email/campaigns'); all = await r.json(); } catch (e) { if (typeof showToast === 'function') showToast('❌ Could not load templates'); return; }
+      var tpls = (all || []).filter(function (c) { return c.status === 'template'; });
+      meTemplatesCache = tpls;
+      document.getElementById('meTplModal') && document.getElementById('meTplModal').remove();
+      var ov = document.createElement('div');
+      ov.id = 'meTplModal';
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,15,30,.7);z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px;';
+      var rows = tpls.length ? tpls.map(function (t) {
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--border);">' +
+          '<div style="min-width:0;"><div style="font-weight:700;">' + (t.name || 'Untitled').replace(/</g, '') + '</div><div style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (t.subject || '—').replace(/</g, '') + '</div></div>' +
+          '<div style="display:flex;gap:6px;flex-shrink:0;"><button class="btn btn-primary btn-sm" onclick="mePreviewTemplate(\'' + t.id + '\')">Preview</button><button class="btn btn-secondary btn-sm" onclick="meEditTemplate(\'' + t.id + '\')">Edit</button><button class="btn btn-secondary btn-sm" onclick="meUseTemplate(\'' + t.id + '\')">Use →</button></div>' +
+        '</div>';
+      }).join('') : '<div style="padding:30px;text-align:center;color:var(--text-muted);">No templates yet. Click <strong>Load starter pack</strong> to add ready-made recruiting emails, or <strong>+ New template</strong>.</div>';
+      ov.innerHTML = '<div style="background:#101a33;border:1px solid var(--border);border-radius:14px;max-width:720px;width:100%;max-height:82vh;overflow:auto;padding:22px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;"><h3 style="margin:0;">📋 Templates</h3>' +
+        '<div style="display:flex;gap:8px;"><button class="btn btn-secondary btn-sm" onclick="meSeedTemplates()">✨ Load starter pack</button><button class="btn btn-primary btn-sm" onclick="meNewTemplate()">+ New template</button><button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'meTplModal\').remove()">✕</button></div></div>' +
+        rows + '</div>';
+      document.body.appendChild(ov);
+      ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
+    }
+    function mePreviewTemplate(id) {
+      var t = meTemplatesCache.find(function (x) { return String(x.id) === String(id); }); if (!t) return;
+      var ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,15,30,.8);z-index:3100;display:flex;align-items:center;justify-content:center;padding:20px;';
+      ov.innerHTML = '<div style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:88vh;overflow:auto;">' +
+        '<div style="padding:10px 14px;background:#f1f4f9;display:flex;justify-content:space-between;align-items:center;"><div style="font-size:12px;color:#64748b;">Subject: <strong style="color:#1a2234;">' + (t.subject || '').replace(/</g, '&lt;') + '</strong></div><button class="btn btn-secondary btn-sm" onclick="this.closest(\'div[style*=fixed]\').remove()">✕</button></div>' +
+        meSampleMerge(t.html_content.replace(/<!--RAW:[\s\S]*?-->/, '')) + '</div>';
+      document.body.appendChild(ov);
+      ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
+    }
+    function meEditTemplate(id) {
+      var t = meTemplatesCache.find(function (x) { return String(x.id) === String(id); }); if (!t) return;
+      document.getElementById('meTplModal') && document.getElementById('meTplModal').remove();
+      meOpenEditor(t, 'template');
+    }
+    function meUseTemplate(id) {
+      var t = meTemplatesCache.find(function (x) { return String(x.id) === String(id); }); if (!t) return;
+      document.getElementById('meTplModal') && document.getElementById('meTplModal').remove();
+      // start a NEW campaign pre-filled from the template
+      meOpenEditor({ name: '', subject: t.subject, html_content: t.html_content }, 'campaign');
+    }
+
+    // Saved campaigns list (list view)
+    async function meRenderCampaignsList() {
+      var body = document.getElementById('ebCampaignListBody'); if (!body) return;
+      try {
+        var r = await fetch(API_BASE + '/api/email/campaigns');
+        var all = await r.json();
+        var camps = (all || []).filter(function (c) { return c.status !== 'template'; });
+        if (!camps.length) { body.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-muted);">No campaigns yet. Click <strong>+ New Campaign</strong> to get started.</div>'; return; }
+        body.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="text-align:left;color:var(--text-muted);font-size:10px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);"><th style="padding:9px 12px;">Campaign</th><th style="padding:9px 8px;">Status</th><th style="padding:9px 8px;">Recipients</th><th style="padding:9px 8px;">Date</th><th style="padding:9px 8px;"></th></tr></thead><tbody>' +
+          camps.map(function (c) {
+            var col = c.status === 'sent' ? '#2ecc71' : c.status === 'scheduled' ? '#f59e0b' : 'var(--text-muted)';
+            var dt = c.sent_at || c.scheduled_at || c.created_at;
+            var dstr = dt ? new Date(dt).toLocaleDateString() : '';
+            return '<tr style="border-top:1px solid var(--border);"><td style="padding:9px 12px;font-weight:600;">' + (c.name || 'Untitled').replace(/</g, '') + '<div style="font-weight:400;color:var(--text-muted);font-size:12px;">' + (c.subject || '').replace(/</g, '') + '</div></td>' +
+              '<td style="padding:9px 8px;"><span style="font-size:11px;font-weight:700;color:' + col + ';">' + (c.status || 'draft').toUpperCase() + '</span></td>' +
+              '<td style="padding:9px 8px;">' + (c.sent_count != null ? c.sent_count : (c.recipient_count != null ? c.recipient_count : '')) + '</td>' +
+              '<td style="padding:9px 8px;color:var(--text-muted);">' + dstr + '</td>' +
+              '<td style="padding:9px 8px;text-align:right;"><button class="btn btn-secondary btn-sm" onclick="meEditCampaign(\'' + c.id + '\')">' + (c.status === 'sent' ? 'View' : 'Edit') + '</button></td></tr>';
+          }).join('') + '</tbody></table>';
+      } catch (e) { body.innerHTML = '<div style="padding:30px;text-align:center;color:var(--text-muted);">Could not load campaigns.</div>'; }
+    }
+    async function meEditCampaign(id) {
+      try { var r = await fetch(API_BASE + '/api/email/campaigns'); var all = await r.json(); var c = (all || []).find(function (x) { return String(x.id) === String(id); }); if (c) meOpenEditor(c, 'campaign'); }
+      catch (e) {}
+    }
+
+    // Starter recruiting templates (USSSA Florida)
+    async function meSeedTemplates() {
+      var starter = [
+        { name: 'Winter tournaments — join us', subject: 'Get {{team_name}} on the field this winter', body: "Hi {{coach_first_name}},\n\nUSSSA Florida has a full winter schedule of baseball and fastpitch tournaments across the state — and we'd love to have your team.\n\nGreat competition, well-run events, and championship rings on the line. Spots fill fast once the schedule drops.\n\nReply to this email and I'll get you the dates near you.\n\nSee you at the ballpark,\nUSSSA Florida" },
+        { name: 'Early-bird registration', subject: 'Early-bird pricing closes soon — {{team_name}}', body: "Hi {{coach_first_name}},\n\nEarly-bird registration for our upcoming USSSA Florida events is open. Lock in your spot at the best price before it goes up.\n\n• Top competition in your age group\n• Professionally run, on-time schedules\n• Championship rings & awards\n\nRegister early so your {{age_group}} team doesn't miss out.\n\nQuestions? Just reply.\n\nUSSSA Florida" },
+        { name: 'New team welcome', subject: 'Welcome to USSSA Florida, {{coach_first_name}}', body: "Hi {{coach_first_name}},\n\nWelcome to USSSA Florida! We're glad to have {{team_name}} with us.\n\nHere's what you can expect: competitive brackets, quality facilities, and events run the right way. Our team is here to help you every step of the way.\n\nWe'll keep you posted on upcoming tournaments in your area. Reach out anytime.\n\nUSSSA Florida" },
+        { name: 'Spots filling — last call', subject: "Last call — {{age_group}} spots almost gone", body: "Hi {{coach_first_name}},\n\nJust a heads up — the {{age_group}} bracket for our next event is nearly full.\n\nIf you want {{team_name}} in, now's the time. Once it's full, it's full.\n\nReply or register today to grab your spot.\n\nUSSSA Florida" },
+        { name: 'Season kickoff', subject: 'The USSSA Florida season is here', body: "Hi {{coach_first_name}},\n\nA new season of USSSA Florida baseball and fastpitch is officially underway!\n\nWe've got a packed calendar of tournaments across the state, bigger events, and more chances to compete for rings. Get {{team_name}} on the schedule early.\n\nLet's make it a great season.\n\nUSSSA Florida" }
+      ];
+      if (!window.confirm('Add ' + starter.length + ' ready-made recruiting templates to your library?')) return;
+      try {
+        for (var i = 0; i < starter.length; i++) {
+          var s = starter[i];
+          await fetch(API_BASE + '/api/email/campaigns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: s.name, subject: s.subject, html_content: meWrap(s.body), audience_type: 'marketing', status: 'template' }) });
+        }
+        if (typeof showToast === 'function') showToast('✨ Added ' + starter.length + ' templates');
+        meTemplates();
+        meLoadTemplateSelect();
+      } catch (e) { if (typeof showToast === 'function') showToast('❌ ' + e.message); }
+    }
+
+    // ── Repoint the Email Builder entry points to the clean editor ──
+    function ebNewCampaign() { meNewCampaign(); }
+    function ebShowTemplatePicker() { meTemplates(); }
+    function ebBackToList() {
+      document.getElementById('ebEditorView').style.display = 'none';
+      document.getElementById('ebCalendarView').style.display = 'none';
+      document.getElementById('ebListView').style.display = 'block';
+      meRenderCampaignsList();
+    }
+    function loadEmailCampaigns() { meRenderCampaignsList(); }
 
   </script>
 </body>
