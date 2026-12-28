@@ -9683,43 +9683,16 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
             '<div style="font-size:13px; color:var(--text-muted); margin-bottom:4px;">⚾ ' + (event.age_groups?.join(', ') || 'N/A') + '</div>' +
             (event.director_name ? '<div style="font-size:13px; color:var(--text-muted); margin-bottom:4px;">👤 ' + event.director_name + (event.director_email ? ' (' + event.director_email + ')' : '') + '</div>' : '') +
           '</div>' +
-          // ── Public page ──
+          // ── Registered Teams & Coaches (Director Center) — primary workspace, top ──
           '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
-            '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">' +
-              '<div><div style="font-weight:700; font-size:14px;">🔗 Public Event Page</div><div style="font-size:12px; color:var(--text-muted);">Shareable page for coaches & families — venue, divisions & live updates.</div></div>' +
-              '<div style="display:flex; gap:8px;">' +
-                '<a href="' + eventPublicUrl + '" target="_blank" class="btn btn-primary btn-sm" style="text-decoration:none;">Open →</a>' +
-                '<button class="btn btn-secondary btn-sm" onclick="evtCopyPublicLink(\'' + eventPublicUrl + '\')">📋 Copy Link</button>' +
-              '</div>' +
+            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">👥 Registered Teams &amp; Coaches</div>' +
+            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Pulls each registered team with coach name, email &amp; phone from your Director Center — into this event and your CRM.</div>' +
+            '<div id="evtTeamsStatus" style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">' + ((Array.isArray(event.teams_json) && event.teams_json.length) ? ('✅ ' + event.teams_json.length + ' teams loaded') : 'No teams pulled yet.') + '</div>' +
+            '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+              '<button class="btn btn-primary btn-sm" id="evtTeamsBtn" onclick="evtSyncTeams(\'' + eventId + '\')">⚡ Pull Teams from USSSA</button>' +
+              '<button class="btn btn-secondary btn-sm" onclick="evtConnectDCModal()">🔗 Connect Director Center</button>' +
             '</div>' +
-          '</div>' +
-          // ── Updates & Alerts ──
-          '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
-            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">📣 Updates & Alerts</div>' +
-            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Post weather, delays or info — appears on the public page instantly.</div>' +
-            '<div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">' +
-              '<select id="evtAnnType" style="padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
-                '<option value="info">ℹ️ Info</option><option value="weather">🌧 Weather</option><option value="delay">⏱ Delay</option><option value="schedule">📅 Schedule</option><option value="cancel">⛔ Cancellation</option>' +
-              '</select>' +
-              '<input type="text" id="evtAnnMsg" placeholder="e.g. Rain delay — fields reopen at 2:00 PM" style="flex:1; min-width:200px; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;" onkeydown="if(event.key===\'Enter\')evtPostAnnouncement(\'' + eventId + '\')">' +
-              '<button class="btn btn-primary btn-sm" onclick="evtPostAnnouncement(\'' + eventId + '\')">Post</button>' +
-            '</div>' +
-            '<div id="evtAnnList" style="margin-top:6px;"><div style="font-size:12px; color:var(--text-muted);">Loading updates…</div></div>' +
-          '</div>' +
-          // ── Public Hub details (game-day essentials) ──
-          '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
-            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">🎟 Game-Day Essentials</div>' +
-            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Optional — these show on the public hub only when filled in.</div>' +
-            '<div style="display:grid; gap:10px;">' +
-              '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Tickets & Entry</label>' +
-                '<input type="text" id="hubTickets" placeholder="e.g. Adults $10 · Youth/Senior/Military $6 · 5 & under free · no cash" value="' + ((event.hub_info && event.hub_info.tickets || '').replace(/"/g,'&quot;')) + '" style="width:100%; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"></div>' +
-              '<div style="font-size:12px; color:var(--text-muted); background:var(--navy); border:1px solid var(--border); border-radius:6px; padding:9px 12px;">🌦 Live weather is automatic on the public hub (pulled from the ballpark’s location) — no setup needed.</div>' +
-              '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Before You Leave Home (one rule per line)</label>' +
-                '<textarea id="hubRules" rows="4" placeholder="Guest-player deadline: Fri 2:00 PM\nFull rosters online through USSSA\nTurf fields — no metal spikes, seeds or peanuts" style="width:100%; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; font-family:inherit; resize:vertical;">' + (event.hub_info && Array.isArray(event.hub_info.rules) ? event.hub_info.rules.join('\n') : (event.hub_info && event.hub_info.rules || '')) + '</textarea></div>' +
-              '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Extra Info</label>' +
-                '<input type="text" id="hubInfo" placeholder="e.g. Concessions on site · Bracket play Sunday" value="' + ((event.hub_info && event.hub_info.info || '').replace(/"/g,'&quot;')) + '" style="width:100%; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"></div>' +
-              '<div><button class="btn btn-primary btn-sm" onclick="evtSaveHubInfo(\'' + eventId + '\')">💾 Save Hub Details</button></div>' +
-            '</div>' +
+            '<div id="evtTeamsList" style="margin-top:12px;"></div>' +
           '</div>' +
           // ── Game Schedule → per-team guides ──
           '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
@@ -9736,16 +9709,43 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
               '<button class="btn btn-secondary btn-sm" id="evtSchedBtn" style="margin-top:8px;" onclick="evtImportSchedule(\'' + eventId + '\')">✨ Import pasted schedule</button>' +
             '</details>' +
           '</div>' +
-          // ── Registered Teams & Coaches (Director Center) ──
+          // ── Updates & Alerts ──
           '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
-            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">👥 Registered Teams & Coaches</div>' +
-            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Pulls each registered team with coach name, email & phone from your Director Center — into this event and your CRM.</div>' +
-            '<div id="evtTeamsStatus" style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">' + ((Array.isArray(event.teams_json) && event.teams_json.length) ? ('✅ ' + event.teams_json.length + ' teams loaded') : 'No teams pulled yet.') + '</div>' +
-            '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
-              '<button class="btn btn-primary btn-sm" id="evtTeamsBtn" onclick="evtSyncTeams(\'' + eventId + '\')">⚡ Pull Teams from USSSA</button>' +
-              '<button class="btn btn-secondary btn-sm" onclick="evtConnectDCModal()">🔗 Connect Director Center</button>' +
+            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">📣 Updates & Alerts</div>' +
+            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Post weather, delays or info — appears on the public page instantly.</div>' +
+            '<div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">' +
+              '<select id="evtAnnType" style="padding:9px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">' +
+                '<option value="info">ℹ️ Info</option><option value="weather">🌧 Weather</option><option value="delay">⏱ Delay</option><option value="schedule">📅 Schedule</option><option value="cancel">⛔ Cancellation</option>' +
+              '</select>' +
+              '<input type="text" id="evtAnnMsg" placeholder="e.g. Rain delay — fields reopen at 2:00 PM" style="flex:1; min-width:200px; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;" onkeydown="if(event.key===\'Enter\')evtPostAnnouncement(\'' + eventId + '\')">' +
+              '<button class="btn btn-primary btn-sm" onclick="evtPostAnnouncement(\'' + eventId + '\')">Post</button>' +
             '</div>' +
-            '<div id="evtTeamsList" style="margin-top:12px;"></div>' +
+            '<div id="evtAnnList" style="margin-top:6px;"><div style="font-size:12px; color:var(--text-muted);">Loading updates…</div></div>' +
+          '</div>' +
+          // ── Public page ──
+          '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">' +
+              '<div><div style="font-weight:700; font-size:14px;">🔗 Public Event Page</div><div style="font-size:12px; color:var(--text-muted);">Shareable page for coaches & families — venue, divisions & live updates.</div></div>' +
+              '<div style="display:flex; gap:8px;">' +
+                '<a href="' + eventPublicUrl + '" target="_blank" class="btn btn-primary btn-sm" style="text-decoration:none;">Open →</a>' +
+                '<button class="btn btn-secondary btn-sm" onclick="evtCopyPublicLink(\'' + eventPublicUrl + '\')">📋 Copy Link</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          // ── Public Hub details (game-day essentials) ──
+          '<div style="background:var(--navy-light); border-radius:var(--radius-sm); padding:16px; margin-bottom:20px;">' +
+            '<div style="font-weight:700; font-size:14px; margin-bottom:4px;">🎟 Game-Day Essentials</div>' +
+            '<div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Optional — these show on the public hub only when filled in.</div>' +
+            '<div style="display:grid; gap:10px;">' +
+              '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Tickets & Entry</label>' +
+                '<input type="text" id="hubTickets" placeholder="e.g. Adults $10 · Youth/Senior/Military $6 · 5 & under free · no cash" value="' + ((event.hub_info && event.hub_info.tickets || '').replace(/"/g,'&quot;')) + '" style="width:100%; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"></div>' +
+              '<div style="font-size:12px; color:var(--text-muted); background:var(--navy); border:1px solid var(--border); border-radius:6px; padding:9px 12px;">🌦 Live weather is automatic on the public hub (pulled from the ballpark’s location) — no setup needed.</div>' +
+              '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Before You Leave Home (one rule per line)</label>' +
+                '<textarea id="hubRules" rows="4" placeholder="Guest-player deadline: Fri 2:00 PM\nFull rosters online through USSSA\nTurf fields — no metal spikes, seeds or peanuts" style="width:100%; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; font-family:inherit; resize:vertical;">' + (event.hub_info && Array.isArray(event.hub_info.rules) ? event.hub_info.rules.join('\n') : (event.hub_info && event.hub_info.rules || '')) + '</textarea></div>' +
+              '<div><label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Extra Info</label>' +
+                '<input type="text" id="hubInfo" placeholder="e.g. Concessions on site · Bracket play Sunday" value="' + ((event.hub_info && event.hub_info.info || '').replace(/"/g,'&quot;')) + '" style="width:100%; padding:9px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;"></div>' +
+              '<div><button class="btn btn-primary btn-sm" onclick="evtSaveHubInfo(\'' + eventId + '\')">💾 Save Hub Details</button></div>' +
+            '</div>' +
           '</div>' +
           '<div style="display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:16px;">' +
             '<button class="btn btn-primary btn-sm" onclick="closeEventDetail(); showCreateEventModal(\'' + eventId + '\')">✏️ Edit Event</button>' +
