@@ -12268,11 +12268,18 @@ async function addNewUser() {
       var s = {}; (mcAll || []).forEach(function (c) { var v = (c[field] || '').toString().trim(); if (v) s[v] = 1; });
       return Object.keys(s).sort();
     }
+    // Fixed, known USSSA sets so the dropdowns always work (don't depend on the Contacts list being loaded)
+    var ME_AGES = ['4U','5U','6U','7U','8U','9U','10U','11U','12U','13U','14U','15U','16U','17U','18U'];
+    var ME_CLASSES = ['Major','AAA','AA','A','Open','Ind','Rec'];
+    var ME_SPORTS = ['baseball','fastpitch'];
+    var ME_STATES = ['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'];
     function mePopulateAudience() {
-      meFillSel('meAudSport', meUniq('sport'), 'All sports');
-      meFillSel('meAudAge', meUniq('age_group'), 'All ages');
-      meFillSel('meAudClass', meUniq('class_name'), 'All classes');
-      meFillSel('meAudState', meUniq('state'), 'All states');
+      // union of the fixed set with anything actually present in the data (keeps order, adds stragglers)
+      var merge = function (fixed, field) { var extra = (typeof meUniq === 'function' ? meUniq(field) : []).filter(function (v) { return fixed.indexOf(v) < 0; }); return fixed.concat(extra); };
+      meFillSel('meAudSport', merge(ME_SPORTS, 'sport'), 'All sports');
+      meFillSel('meAudAge', merge(ME_AGES, 'age_group'), 'All ages');
+      meFillSel('meAudClass', merge(ME_CLASSES, 'class_name'), 'All classes');
+      meFillSel('meAudState', merge(ME_STATES, 'state'), 'All states');
     }
     function meAudFilter() {
       return {
