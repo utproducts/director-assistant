@@ -2908,27 +2908,28 @@
         <!-- CAMPAIGN LIST VIEW -->
         <div id="ebListView">
           <div class="page-header">
-            <div><h1>Email Builder</h1><p>Create & send campaigns to coaches</p></div>
-            <div style="display:flex; gap:10px;">
-              <button class="btn btn-secondary" onclick="ebShowCalendar()" style="padding:12px 20px; font-size:15px;">📅 Calendar</button>
-              <button class="btn btn-secondary" onclick="ebShowTemplatePicker()" style="padding:12px 20px; font-size:15px;">📋 Start from Template</button>
-              <button class="btn btn-primary" onclick="ebNewCampaign()" style="padding:12px 24px; font-size:15px;">+ New Campaign</button>
+            <div><h1>Marketing Calendar</h1><p>Plan a season of email campaigns on a calendar — build from templates, pick an audience, and schedule them to send automatically.</p></div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span style="font-size:11px; letter-spacing:1px; color:var(--text-muted); font-weight:700;">SEASON</span>
+              <select id="mcalSeason" onchange="mcalRender()" style="padding:10px 14px; background:#fff; border:1px solid var(--border); border-radius:10px; color:var(--text-primary); font-size:14px; font-weight:700;"></select>
             </div>
           </div>
-          <!-- Stats -->
-          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:24px;">
-            <div class="card" style="padding:16px; text-align:center;"><div style="font-size:26px; font-weight:700;" id="ebStatSent">—</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Total Sent</div></div>
-            <div class="card" style="padding:16px; text-align:center;"><div style="font-size:26px; font-weight:700; color:#4ade80;" id="ebStatDelivered">—</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Delivered</div></div>
-            <div class="card" style="padding:16px; text-align:center;"><div style="font-size:26px; font-weight:700; color:var(--blue-bright);" id="ebStatOpen">—</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Open Rate</div></div>
-            <div class="card" style="padding:16px; text-align:center;"><div style="font-size:26px; font-weight:700; color:#a78bfa;" id="ebStatClick">—</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Click Rate</div></div>
-          </div>
-          <!-- Campaigns table -->
-          <div class="card" style="margin-bottom:20px;">
-            <div class="card-header"><h3>Saved Campaigns</h3></div>
-            <div class="card-body" id="ebCampaignListBody" style="padding:0;">
-              <div style="padding:40px; text-align:center; color:var(--text-muted);">No campaigns yet. Click <strong>+ New Campaign</strong> to start.</div>
+          <!-- Action bar: view toggle + tools -->
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+            <div style="display:inline-flex; background:#eef1f6; border:1px solid var(--border); border-radius:10px; padding:4px; gap:2px;">
+              <button id="mcalCalTab" onclick="mcalSetView('calendar')" style="border:none; background:#fff; color:var(--text-primary); font-weight:700; font-size:13px; padding:8px 18px; border-radius:7px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.08);">Calendar</button>
+              <button id="mcalAgTab" onclick="mcalSetView('agenda')" style="border:none; background:transparent; color:var(--text-muted); font-weight:700; font-size:13px; padding:8px 18px; border-radius:7px; cursor:pointer;">Agenda</button>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" onclick="switchPage('marketing-contacts', document.querySelector('[onclick*=marketing-contacts]'))" style="padding:10px 16px;">👥 Contacts</button>
+              <button class="btn btn-secondary btn-sm" onclick="meTemplates()" style="padding:10px 16px;">📋 Templates</button>
+              <button class="btn btn-secondary btn-sm" onclick="mcalSendOne()" style="padding:10px 16px;">✉️ Send one email</button>
+              <button class="btn btn-primary btn-sm" onclick="meNewCampaign()" style="padding:10px 18px;">+ New Campaign</button>
             </div>
           </div>
+          <div id="mcalBody"></div>
+          <!-- hidden legacy stat anchors (kept so old code referencing them doesn't error) -->
+          <div style="display:none;"><span id="ebStatSent"></span><span id="ebStatDelivered"></span><span id="ebStatOpen"></span><span id="ebStatClick"></span><div id="ebCampaignListBody"></div></div>
         </div>
 
         <!-- CALENDAR VIEW -->
@@ -12662,11 +12663,130 @@ async function addNewUser() {
     function ebShowTemplatePicker() { meTemplates(); }
     function ebBackToList() {
       document.getElementById('ebEditorView').style.display = 'none';
-      document.getElementById('ebCalendarView').style.display = 'none';
+      var cv = document.getElementById('ebCalendarView'); if (cv) cv.style.display = 'none';
       document.getElementById('ebListView').style.display = 'block';
-      meRenderCampaignsList();
+      mcalRender();
     }
-    function loadEmailCampaigns() { meRenderCampaignsList(); }
+    function loadEmailCampaigns() { mcalRender(); }
+
+    // ================= MARKETING CALENDAR (reference-styled) =================
+    var mcalState = { view: 'calendar', date: new Date(), campaigns: [] };
+    function mcalStatusColor(s) { return s === 'sent' ? '#10b981' : s === 'scheduled' ? '#f59e0b' : '#6b7fd7'; }
+    function mcalStatusBg(s) { return s === 'sent' ? '#e7f7f0' : s === 'scheduled' ? '#fdf1e0' : '#eef0fb'; }
+    function mcalCampDate(c) { return c.scheduled_at || c.sent_at || c.created_at; }
+    function mcalPopulateSeasons() {
+      var sel = document.getElementById('mcalSeason'); if (!sel || sel.options.length) return;
+      var yrs = [], now = new Date().getFullYear();
+      for (var y = now + 1; y >= now - 1; y--) yrs.push(y);
+      sel.innerHTML = '<option value="all">All seasons</option>' + yrs.map(function (y) { return '<option value="' + y + '"' + (y === now ? ' selected' : '') + '>' + y + '</option>'; }).join('');
+    }
+    function mcalSeasonYear() { var v = (document.getElementById('mcalSeason') || {}).value; return (!v || v === 'all') ? null : parseInt(v); }
+    function mcalSetView(v) {
+      mcalState.view = v;
+      var cal = document.getElementById('mcalCalTab'), ag = document.getElementById('mcalAgTab');
+      if (cal && ag) {
+        var on = function (b) { b.style.background = '#fff'; b.style.color = 'var(--text-primary)'; b.style.boxShadow = '0 1px 3px rgba(0,0,0,.08)'; };
+        var off = function (b) { b.style.background = 'transparent'; b.style.color = 'var(--text-muted)'; b.style.boxShadow = 'none'; };
+        (v === 'calendar' ? on : off)(cal); (v === 'agenda' ? on : off)(ag);
+      }
+      mcalDraw();
+    }
+    async function mcalRender() {
+      mcalPopulateSeasons();
+      try { var r = await fetch(API_BASE + '/api/email/campaigns'); mcalState.campaigns = (await r.json() || []).filter(function (c) { return c.status !== 'template'; }); }
+      catch (e) { mcalState.campaigns = []; }
+      mcalDraw();
+    }
+    function mcalShift(d) { mcalState.date.setMonth(mcalState.date.getMonth() + d); mcalDraw(); }
+    function mcalToday() { mcalState.date = new Date(); mcalDraw(); }
+    function mcalDraw() {
+      var host = document.getElementById('mcalBody'); if (!host) return;
+      var yr = mcalSeasonYear();
+      var camps = mcalState.campaigns.filter(function (c) { if (!yr) return true; var d = mcalCampDate(c); return d && new Date(d).getFullYear() === yr; });
+      host.innerHTML = (mcalState.view === 'agenda') ? mcalAgendaHtml(camps) : mcalCalendarHtml(camps);
+    }
+    function mcalCalendarHtml(camps) {
+      var d = mcalState.date, y = d.getFullYear(), m = d.getMonth();
+      var startDow = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+      var byDay = {};
+      camps.forEach(function (c) { var dt = mcalCampDate(c); if (!dt) return; var x = new Date(dt); if (x.getFullYear() === y && x.getMonth() === m) (byDay[x.getDate()] = byDay[x.getDate()] || []).push(c); });
+      var nav = '<div style="display:flex; align-items:center; gap:14px; margin-bottom:16px;">' +
+        '<button class="btn btn-secondary btn-sm" onclick="mcalShift(-1)" style="width:38px;">←</button>' +
+        '<div style="font-size:22px; font-weight:800; color:#0f1b38; min-width:220px; text-align:center;">' + d.toLocaleString('default', { month: 'long' }) + ' ' + y + '</div>' +
+        '<button class="btn btn-secondary btn-sm" onclick="mcalShift(1)" style="width:38px;">→</button>' +
+        '<button class="btn btn-secondary btn-sm" onclick="mcalToday()">Today</button>' +
+      '</div>';
+      var dow = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+      var head = dow.map(function (x) { return '<div style="padding:8px 4px; text-align:center; font-size:11px; font-weight:800; letter-spacing:.5px; color:var(--text-muted);">' + x + '</div>'; }).join('');
+      var cells = '';
+      for (var i = 0; i < startDow; i++) cells += '<div></div>';
+      var today = new Date();
+      for (var day = 1; day <= days; day++) {
+        var isToday = today.getFullYear() === y && today.getMonth() === m && today.getDate() === day;
+        var pills = (byDay[day] || []).map(function (c) {
+          var col = mcalStatusColor(c.status), bg = mcalStatusBg(c.status);
+          return '<div onclick="meEditCampaign(\'' + c.id + '\')" title="' + esc(c.subject || c.name || '') + '" style="background:' + bg + '; color:' + col + '; border-radius:6px; font-size:11px; font-weight:600; padding:3px 7px; margin-top:4px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + esc(c.name || 'Untitled') + '</div>';
+        }).join('');
+        cells += '<div style="min-height:104px; background:#fff; border:1px solid ' + (isToday ? 'var(--red)' : '#e3e8f0') + '; border-radius:12px; padding:8px; ' + (isToday ? 'box-shadow:0 0 0 1px var(--red);' : '') + '">' +
+          '<div style="font-size:13px; font-weight:700; color:' + (isToday ? 'var(--red)' : '#0f1b38') + ';">' + day + '</div>' + pills + '</div>';
+      }
+      return nav +
+        '<div style="display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-bottom:8px;">' + head + '</div>' +
+        '<div style="display:grid; grid-template-columns:repeat(7,1fr); gap:8px;">' + cells + '</div>' +
+        '<div style="margin-top:16px; font-size:12px; color:var(--text-muted);"><span style="color:#f59e0b;">●</span> Scheduled &nbsp; <span style="color:#10b981;">●</span> Sent &nbsp; <span style="color:#6b7fd7;">●</span> Draft</div>';
+    }
+    function mcalAgendaHtml(camps) {
+      var list = camps.slice().filter(function (c) { return mcalCampDate(c); }).sort(function (a, b) { return new Date(mcalCampDate(b)) - new Date(mcalCampDate(a)); });
+      if (!list.length) return '<div class="card" style="padding:40px; text-align:center; color:var(--text-muted);">No campaigns' + (mcalSeasonYear() ? ' for this season' : '') + ' yet. Click <strong>+ New Campaign</strong> to start.</div>';
+      return '<div class="card" style="padding:0; overflow:hidden;"><table style="width:100%; border-collapse:collapse; font-size:13px;">' +
+        '<thead><tr style="text-align:left; color:var(--text-muted); font-size:10px; text-transform:uppercase; letter-spacing:.5px; border-bottom:1px solid var(--border);"><th style="padding:11px 14px;">Date</th><th style="padding:11px 8px;">Campaign</th><th style="padding:11px 8px;">Status</th><th style="padding:11px 8px;">Recipients</th><th style="padding:11px 8px;"></th></tr></thead><tbody>' +
+        list.map(function (c) {
+          var dt = new Date(mcalCampDate(c));
+          var col = mcalStatusColor(c.status);
+          return '<tr style="border-top:1px solid var(--border);">' +
+            '<td style="padding:11px 14px; white-space:nowrap; font-weight:600;">' + dt.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) + '</td>' +
+            '<td style="padding:11px 8px; font-weight:600;">' + esc(c.name || 'Untitled') + '<div style="font-weight:400; color:var(--text-muted); font-size:12px;">' + esc(c.subject || '') + '</div></td>' +
+            '<td style="padding:11px 8px;"><span style="font-size:11px; font-weight:700; color:' + col + '; background:' + mcalStatusBg(c.status) + '; padding:3px 9px; border-radius:999px;">' + (c.status || 'draft').toUpperCase() + '</span></td>' +
+            '<td style="padding:11px 8px;">' + (c.sent_count != null ? c.sent_count : (c.recipient_count != null ? c.recipient_count : '')) + '</td>' +
+            '<td style="padding:11px 8px; text-align:right;"><button class="btn btn-secondary btn-sm" onclick="meEditCampaign(\'' + c.id + '\')">' + (c.status === 'sent' ? 'View' : 'Edit') + '</button></td>' +
+          '</tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+
+    // Quick one-off email (ad-hoc, not a campaign)
+    function mcalSendOne() {
+      var ov = document.createElement('div');
+      ov.id = 'mcalOneModal';
+      ov.style.cssText = 'position:fixed; inset:0; background:rgba(10,15,30,.6); z-index:10001; display:flex; align-items:center; justify-content:center; padding:20px;';
+      ov.innerHTML = '<div style="background:#fff; border-radius:14px; padding:22px; width:560px; max-width:100%; max-height:90vh; overflow-y:auto; color:var(--text-primary);">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;"><h3 style="margin:0; font-size:17px;">✉️ Send one email</h3>' +
+          '<button onclick="document.getElementById(\'mcalOneModal\').remove()" style="background:none; border:1px solid var(--border); border-radius:8px; width:32px; height:32px; cursor:pointer; color:var(--text-muted);">✕</button></div>' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">To</label>' +
+        '<input id="mcalOneTo" placeholder="email@example.com" style="width:100%; padding:9px 11px; margin:4px 0 12px; background:#f8f9fb; border:1px solid var(--border); border-radius:8px; font-size:13px;">' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Subject</label>' +
+        '<input id="mcalOneSubj" style="width:100%; padding:9px 11px; margin:4px 0 12px; background:#f8f9fb; border:1px solid var(--border); border-radius:8px; font-size:13px;">' +
+        '<label style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;">Message</label>' +
+        '<textarea id="mcalOneBody" rows="8" style="width:100%; padding:9px 11px; margin:4px 0 14px; background:#f8f9fb; border:1px solid var(--border); border-radius:8px; font-size:13px; font-family:inherit; resize:vertical;"></textarea>' +
+        '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
+          '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'mcalOneModal\').remove()">Cancel</button>' +
+          '<button class="btn btn-primary btn-sm" id="mcalOneBtn" onclick="mcalDoSendOne()">Send</button>' +
+        '</div></div>';
+      document.body.appendChild(ov);
+      ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
+    }
+    async function mcalDoSendOne() {
+      var to = (document.getElementById('mcalOneTo') || {}).value.trim();
+      var subject = (document.getElementById('mcalOneSubj') || {}).value.trim();
+      var body = (document.getElementById('mcalOneBody') || {}).value.trim();
+      if (!to || !subject || !body) { if (typeof showToast === 'function') showToast('⚠️ Fill in To, Subject and Message'); return; }
+      var btn = document.getElementById('mcalOneBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+      try {
+        var r = await fetch(API_BASE + '/api/email/send-one', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, subject: subject, text: body }) });
+        var d = await r.json(); if (!r.ok) throw new Error(d.error || 'Send failed');
+        if (typeof showToast === 'function') showToast('📨 Sent to ' + to);
+        var m = document.getElementById('mcalOneModal'); if (m) m.remove();
+      } catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Send'; } if (typeof showToast === 'function') showToast('❌ ' + e.message); }
+    }
 
   </script>
 </body>
