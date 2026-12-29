@@ -10624,13 +10624,20 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
     var evtOutreachLoadedFor = null;
 
     function evtAge(t) {
-      var s = (t.team_class || '') + ' ' + (t.team_name || '');
-      var m = s.match(/(\d{1,2})\s*[uU]\b/);
-      return m ? (m[1] + 'U') : '';
+      // team_class looks like "13AA"/"14AAA"/"10U AA" → leading digits are the age
+      var cm = (t.team_class || '').trim().match(/^(\d{1,2})/);
+      if (cm) return cm[1] + 'U';
+      var nm = (t.team_name || '').match(/(\d{1,2})\s*[uU]\b/);
+      return nm ? (nm[1] + 'U') : '';
     }
     function evtClass(t) {
-      var m = (t.team_class || '').match(/\b(Open|Major|AAA|AA|A)\b/i);
-      return m ? m[1].toUpperCase() : '';
+      var r = (t.team_class || '').trim().replace(/^\d+\s*U?\s*/i, '').toUpperCase();
+      if (r.indexOf('AAA') === 0) return 'AAA';
+      if (r.indexOf('AA') === 0) return 'AA';
+      if (r.indexOf('MAJ') === 0) return 'Major';
+      if (r.indexOf('OPEN') === 0) return 'Open';
+      if (r.indexOf('A') === 0) return 'A';
+      return '';
     }
     function evtClassLabel(c) { return ({ 'MAJOR':'Major', 'OPEN':'Open' })[c] || c; }
     function evtTeamMatchKey(t) {
