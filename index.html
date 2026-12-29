@@ -10636,11 +10636,13 @@ if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Event'; }
       return nm ? (nm[1] + 'U') : '';
     }
     function evtClass(t) {
-      var r = (t.team_class || '').trim().replace(/^\d+\s*U?\s*/i, '').toUpperCase();
+      var r = (t.team_class || '').trim().replace(/^\d+\s*U?\s*/i, '').replace(/\s+/g, '').toUpperCase();
       if (r.indexOf('AAA') === 0) return 'AAA';
       if (r.indexOf('AA') === 0) return 'AA';
       if (r.indexOf('MAJ') === 0) return 'Major';
-      if (r.indexOf('OPEN') === 0) return 'Open';
+      if (r.indexOf('OPEN') === 0 || r.indexOf('OP') === 0 || r === 'O') return 'Open';
+      if (r.indexOf('IND') === 0) return 'Ind';
+      if (r.indexOf('REC') === 0) return 'Rec';
       if (r.indexOf('A') === 0) return 'A';
       return '';
     }
