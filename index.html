@@ -2997,7 +2997,8 @@
         <div class="page-header">
           <div><h1>Contacts</h1><p>Your marketing base — coaches &amp; directors to recruit into tournaments</p></div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-secondary btn-sm" onclick="mcSeedFromEvents()" title="Pull all coach contacts from your events into this list">⬇️ Seed from Events</button>
+            <button class="btn btn-secondary btn-sm" onclick="mcSeedFromEvents()" title="Pull all coach contacts from your already-synced events">⬇️ Seed from Events</button>
+            <button class="btn btn-primary btn-sm" onclick="mcPullFL()" title="Pull EVERY Florida team for the 2027 season from USSSA (big sweep)">⚡ Pull All FL 2027</button>
             <button class="btn btn-secondary btn-sm" onclick="mcImportModal()">⬆️ Import CSV</button>
             <button class="btn btn-secondary btn-sm" onclick="mcExport()">⬇️ Export</button>
             <button class="btn btn-primary btn-sm" onclick="mcAddModal()">+ Add Contact</button>
@@ -7403,6 +7404,54 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
         mcLoad();
       } catch (e) {
         if (typeof showToast === 'function') showToast('❌ ' + (e.message || 'Seed failed'));
+      }
+    }
+
+    // ── Statewide FL 2027 pull (enumerate all FL events, then pull every team via Director Center) ──
+    window.__flProgress = null;
+    async function mcPullFL() {
+      if (!window.confirm('Pull EVERY Florida team for the 2027 season from USSSA?\n\nThis scans ~5,900 events, then pulls teams from each FL event via your Director Center. It runs for several minutes — keep this tab open.')) return;
+      var line = document.getElementById('mcCountLine');
+      var prog = { phase: 'enumerate', flCount: 0, processed: 0, totalEvents: 0, added: 0, done: false, error: null };
+      window.__flProgress = prog;
+      var setLine = function (t) { if (line) line.textContent = t; };
+      try {
+        // Phase 1: enumerate FL events across both sports
+        var flEvents = [];
+        var sports = [11, 16];
+        for (var si = 0; si < sports.length; si++) {
+          var sport = sports[si];
+          for (var page = 1; page <= 80; page++) {
+            var r = await fetch(API_BASE + '/api/marketing/fl-enumerate?sport=' + sport + '&page=' + page + '&pageSize=100&startDate=2026-08-15');
+            var d = await r.json();
+            if (!r.ok) throw new Error(d.error || 'Enumerate failed');
+            (d.fl || []).forEach(function (e) { flEvents.push(e); });
+            prog.flCount = flEvents.length;
+            setLine('Finding Florida events… ' + flEvents.length + ' found (' + (sport === 11 ? 'baseball' : 'fastpitch') + ' p' + page + ')');
+            if ((d.received || 0) < 100) break;
+          }
+        }
+        // de-dup event ids
+        var seenEv = {}; flEvents = flEvents.filter(function (e) { if (seenEv[e.id]) return false; seenEv[e.id] = 1; return true; });
+        prog.totalEvents = flEvents.length; prog.phase = 'teams';
+        if (!flEvents.length) { setLine('No Florida 2027 events found.'); prog.done = true; return; }
+        // Phase 2: pull teams in batches
+        var BATCH = 10;
+        for (var i = 0; i < flEvents.length; i += BATCH) {
+          var batch = flEvents.slice(i, i + BATCH);
+          var tr = await fetch(API_BASE + '/api/marketing/fl-teams', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events: batch }) });
+          var td = await tr.json();
+          if (tr.ok) { prog.added += (td.added || 0); }
+          prog.processed = Math.min(i + BATCH, flEvents.length);
+          setLine('Pulling teams… event ' + prog.processed + ' of ' + flEvents.length + ' · ' + prog.added + ' contacts added so far');
+        }
+        prog.done = true;
+        if (typeof showToast === 'function') showToast('✅ FL 2027 pull complete — ' + prog.added + ' contacts from ' + flEvents.length + ' events');
+        mcLoad();
+      } catch (e) {
+        prog.error = e.message; prog.done = true;
+        setLine('❌ ' + (e.message || 'FL pull failed'));
+        if (typeof showToast === 'function') showToast('❌ ' + e.message);
       }
     }
 
