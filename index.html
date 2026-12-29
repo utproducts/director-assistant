@@ -2999,6 +2999,7 @@
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-secondary btn-sm" onclick="mcSeedFromEvents()" title="Pull all coach contacts from your already-synced events">⬇️ Seed from Events</button>
             <button class="btn btn-primary btn-sm" onclick="mcPullFL()" title="Pull EVERY Florida team for the 2027 season from USSSA (big sweep)">⚡ Pull All FL 2027</button>
+            <button class="btn btn-primary btn-sm" onclick="mcPullAll()" title="Pull EVERY team nationwide for the 2027 season (~30-40 min)">🌎 Pull All States 2027</button>
             <button class="btn btn-secondary btn-sm" onclick="mcImportModal()">⬆️ Import CSV</button>
             <button class="btn btn-secondary btn-sm" onclick="mcExport()">⬇️ Export</button>
             <button class="btn btn-primary btn-sm" onclick="mcAddModal()">+ Add Contact</button>
@@ -7407,50 +7408,54 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
       }
     }
 
-    // ── Statewide FL 2027 pull (enumerate all FL events, then pull every team via Director Center) ──
+    // ── 2027 team pull (enumerate events, then pull every team via Director Center) ──
     window.__flProgress = null;
-    async function mcPullFL() {
-      if (!window.confirm('Pull EVERY Florida team for the 2027 season from USSSA?\n\nThis scans ~5,900 events, then pulls teams from each FL event via your Director Center. It runs for several minutes — keep this tab open.')) return;
+    function mcPullFL() { return mcPullStates('FL', 'Florida'); }
+    function mcPullAll() { return mcPullStates('', 'all 50 states'); }
+    async function mcPullStates(stateAbbr, label) {
+      var isAll = !stateAbbr;
+      var warn = isAll
+        ? 'Pull EVERY team in the country for the 2027 season from USSSA?\n\nThis scans ~5,900 events nationwide and pulls teams from each — it runs ~30–40 minutes. Keep this tab open the whole time.'
+        : 'Pull EVERY ' + label + ' team for the 2027 season from USSSA?\n\nScans events and pulls teams from each one — runs several minutes. Keep this tab open.';
+      if (!window.confirm(warn)) return;
       var line = document.getElementById('mcCountLine');
-      var prog = { phase: 'enumerate', flCount: 0, processed: 0, totalEvents: 0, added: 0, done: false, error: null };
+      var prog = { phase: 'enumerate', scope: label, flCount: 0, processed: 0, totalEvents: 0, added: 0, done: false, error: null };
       window.__flProgress = prog;
       var setLine = function (t) { if (line) line.textContent = t; };
       try {
-        // Phase 1: enumerate FL events across both sports
-        var flEvents = [];
+        var events = [];
         var sports = [11, 16];
+        var qs = stateAbbr ? '&stateAbbr=' + encodeURIComponent(stateAbbr) : '';
         for (var si = 0; si < sports.length; si++) {
           var sport = sports[si];
-          for (var page = 1; page <= 80; page++) {
-            var r = await fetch(API_BASE + '/api/marketing/fl-enumerate?sport=' + sport + '&page=' + page + '&pageSize=100&startDate=2026-08-15');
+          for (var page = 1; page <= 120; page++) {
+            var r = await fetch(API_BASE + '/api/marketing/fl-enumerate?sport=' + sport + '&page=' + page + '&pageSize=100&startDate=2026-08-15' + qs);
             var d = await r.json();
             if (!r.ok) throw new Error(d.error || 'Enumerate failed');
-            (d.fl || []).forEach(function (e) { flEvents.push(e); });
-            prog.flCount = flEvents.length;
-            setLine('Finding Florida events… ' + flEvents.length + ' found (' + (sport === 11 ? 'baseball' : 'fastpitch') + ' p' + page + ')');
+            (d.events || d.fl || []).forEach(function (e) { events.push(e); });
+            prog.flCount = events.length;
+            setLine('Finding events (' + label + ')… ' + events.length + ' found (' + (sport === 11 ? 'baseball' : 'fastpitch') + ' p' + page + ')');
             if ((d.received || 0) < 100) break;
           }
         }
-        // de-dup event ids
-        var seenEv = {}; flEvents = flEvents.filter(function (e) { if (seenEv[e.id]) return false; seenEv[e.id] = 1; return true; });
-        prog.totalEvents = flEvents.length; prog.phase = 'teams';
-        if (!flEvents.length) { setLine('No Florida 2027 events found.'); prog.done = true; return; }
-        // Phase 2: pull teams in batches
+        var seenEv = {}; events = events.filter(function (e) { if (seenEv[e.id]) return false; seenEv[e.id] = 1; return true; });
+        prog.totalEvents = events.length; prog.phase = 'teams';
+        if (!events.length) { setLine('No 2027 events found for ' + label + '.'); prog.done = true; return; }
         var BATCH = 10;
-        for (var i = 0; i < flEvents.length; i += BATCH) {
-          var batch = flEvents.slice(i, i + BATCH);
+        for (var i = 0; i < events.length; i += BATCH) {
+          var batch = events.slice(i, i + BATCH);
           var tr = await fetch(API_BASE + '/api/marketing/fl-teams', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events: batch }) });
           var td = await tr.json();
           if (tr.ok) { prog.added += (td.added || 0); }
-          prog.processed = Math.min(i + BATCH, flEvents.length);
-          setLine('Pulling teams… event ' + prog.processed + ' of ' + flEvents.length + ' · ' + prog.added + ' contacts added so far');
+          prog.processed = Math.min(i + BATCH, events.length);
+          setLine('Pulling teams (' + label + ')… event ' + prog.processed + ' of ' + events.length + ' · ' + prog.added + ' contacts touched');
         }
         prog.done = true;
-        if (typeof showToast === 'function') showToast('✅ FL 2027 pull complete — ' + prog.added + ' contacts from ' + flEvents.length + ' events');
+        if (typeof showToast === 'function') showToast('✅ 2027 pull complete (' + label + ') — ' + events.length + ' events');
         mcLoad();
       } catch (e) {
         prog.error = e.message; prog.done = true;
-        setLine('❌ ' + (e.message || 'FL pull failed'));
+        setLine('❌ ' + (e.message || 'Pull failed'));
         if (typeof showToast === 'function') showToast('❌ ' + e.message);
       }
     }
