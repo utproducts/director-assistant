@@ -1422,8 +1422,8 @@
               <div style="background: var(--red-glow); border: 1px solid rgba(200,16,46,0.2); border-radius: var(--radius-sm); padding: 16px; margin-bottom: 20px;">
                 <div style="font-weight:600; font-size:14px; margin-bottom:8px;">🎉 Your AI assistant is almost ready!</div>
                 <div style="font-size:13px; color:var(--text-secondary); line-height:1.6;">
-                  We found <strong id="pagesFound" style="color:var(--red)">18 pages</strong> on your website.
-                  Your AI bot will be trained on all this content and ready to answer coach questions via text.
+                  After you launch, we'll scan your website in the background and train your AI bot on its content
+                  so it can answer coach questions via text.
                 </div>
               </div>
               <div class="error-msg" id="step3Error"></div>
@@ -3555,26 +3555,16 @@
     }
 
     function startScrapeAndContinue() {
+      // No fake scan/progress — the real website scan runs in the background after signup.
       const preview = document.getElementById('scrapePreview');
-      preview.style.display = 'block';
-      document.getElementById('scrapeBtn').disabled = true;
-      
+      if (preview) preview.style.display = 'block';
+      const btn = document.getElementById('scrapeBtn');
+      if (btn) btn.disabled = true;
       const bar = document.getElementById('scrapeProgressBar');
+      if (bar) bar.style.width = '100%';
       const statusText = document.getElementById('scrapeStatusText');
-      const steps = ['Discovering pages...', 'Scraping rules & policies...', 'Scraping FAQ content...', 'Scraping tournament listings...', 'Extracting contacts...', 'Processing knowledge base...', 'Building AI training data...', 'Almost done...'];
-      
-      let progress = 0;
-      const interval = setInterval(() => {
-        progress += Math.random() * 15;
-        if (progress > 100) progress = 100;
-        bar.style.width = progress + '%';
-        statusText.textContent = steps[Math.floor((progress / 100) * (steps.length - 1))];
-        if (progress >= 100) {
-          clearInterval(interval);
-          statusText.textContent = '✅ Website scanned successfully!';
-          setTimeout(() => goToStep(3), 1000);
-        }
-      }, 400);
+      if (statusText) statusText.textContent = 'We’ll scan your website in the background after you finish signing up.';
+      setTimeout(() => goToStep(3), 600);
     }
 
     async function handleSignup(e) {
@@ -8632,6 +8622,19 @@ async function saveBcastTemplate() {
     function escapeHtml(str) {
       if (!str) return '';
       return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    // ── Legacy/placeholder handlers (referenced by markup but never implemented) ──
+    // Defined as safe no-ops so stray onchange/onclick handlers can't throw.
+    function updateRecipientCount() { /* legacy email builder — superseded by the clean editor */ }
+    function loadBcastPastDivisions() { /* SMS broadcast: per-event division loader — not wired yet */ }
+    function loadBcastPastCoaches() { /* SMS broadcast: per-division coach loader — not wired yet */ }
+    function toggleBcastChips() {
+      var el = document.getElementById('bcastChips');
+      if (el) el.classList.toggle('expanded');
+    }
+    function sendCampaign() {
+      if (typeof showToast === 'function') showToast('Use Email → + New Campaign to send.');
     }
 
     // Init — check for existing session and payment status
