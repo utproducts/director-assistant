@@ -8,6 +8,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Director Assistant by Unrivaled Connect</title>
+  <meta name="description" content="Director Assistant — USSSA tournament operations: events, team &amp; coach contacts, email/SMS outreach, and marketing in one place.">
+  <meta name="robots" content="noindex, nofollow">
+  <!-- Open Graph / Twitter -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Director Assistant by Unrivaled Connect">
+  <meta property="og:description" content="USSSA tournament operations: events, contacts, email/SMS outreach, and marketing in one place.">
+  <meta property="og:image" content="https://director-assistant.pages.dev/apple-touch-icon.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Director Assistant by Unrivaled Connect">
+  <meta name="twitter:description" content="USSSA tournament operations in one place.">
+  <meta name="twitter:image" content="https://director-assistant.pages.dev/apple-touch-icon.png">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -3079,6 +3090,7 @@
             <input type="text" id="smTitle" placeholder="Post title (internal)..." style="flex:1; min-width:200px; padding:10px 16px; background:var(--navy); border:2px solid var(--border); border-radius:8px; color:var(--text-primary); font-family:'DM Sans',sans-serif; font-size:15px; font-weight:600;">
             <button class="btn btn-blue btn-sm" onclick="smSaveDraft()" style="font-size:14px; padding:10px 20px;">💾 Save Draft</button>
             <button class="btn btn-secondary btn-sm" onclick="smSchedule()" style="font-size:14px; padding:10px 18px;">📅 Schedule</button>
+            <button class="btn btn-secondary btn-sm" onclick="smMarkPosted()" style="font-size:14px; padding:10px 18px;" title="Mark this post as already posted">✅ Mark Posted</button>
             <button class="btn btn-sm" id="smPublishBtn" onclick="smPublish()" style="font-size:14px; padding:10px 20px; background:#444; color:#fff; border:none; border-radius:8px; opacity:0.6; cursor:not-allowed;" disabled title="Connect a social account to enable publishing">🔒 Publish</button>
           </div>
 
@@ -3109,8 +3121,12 @@
                 <select id="smEvent" style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:14px;"><option value="">— None —</option></select>
               </div>
               <div class="card" style="padding:16px;">
-                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:8px;">Image URL</label>
-                <input type="text" id="smImageUrl" placeholder="https://..." oninput="smRenderPreview()" style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; margin-bottom:10px;">
+                <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:8px;">Image</label>
+                <input type="text" id="smImageUrl" placeholder="Paste an image URL…" oninput="smRenderPreview()" style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px; margin-bottom:8px;">
+                <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+                  <input type="file" id="smImageFile" accept="image/*" onchange="smUploadImage(event)" style="font-size:12px; color:var(--text-muted);">
+                  <span id="smImageStatus" style="font-size:11px; color:var(--text-muted);"></span>
+                </div>
                 <label style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:8px;">Link (optional)</label>
                 <input type="text" id="smLinkUrl" placeholder="https://..." style="width:100%; padding:10px 12px; background:var(--navy); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); font-size:13px;">
               </div>
@@ -7764,6 +7780,31 @@ ${ebBlocks.map(b => ebRenderBlock(b)).join('\n')}
         if (typeof showToast === 'function') showToast('💾 Draft saved');
         smLoadPosts();
       } catch (err) { alert('Save failed: ' + err.message); }
+    }
+
+    // Upload an image for the post (stored in the public branding bucket) and fill the URL field
+    async function smUploadImage(ev) {
+      var file = ev.target.files && ev.target.files[0]; if (!file) return;
+      var status = document.getElementById('smImageStatus'); if (status) status.textContent = 'Uploading…';
+      try {
+        var safe = file.name.replace(/[^a-z0-9._-]+/gi, '_');
+        var path = 'social/' + Date.now() + '_' + safe;
+        var up = await sb.storage.from('branding').upload(path, file, { contentType: file.type, upsert: false });
+        if (up.error) throw up.error;
+        var url = sb.storage.from('branding').getPublicUrl(path).data.publicUrl;
+        var inp = document.getElementById('smImageUrl'); if (inp) inp.value = url;
+        if (typeof smRenderPreview === 'function') smRenderPreview();
+        if (status) status.textContent = '✓ Uploaded';
+      } catch (e) { if (status) status.textContent = '❌ ' + (e.message || 'upload failed'); }
+    }
+
+    // Mark the current post as posted (status = posted)
+    async function smMarkPosted() {
+      try {
+        await smPersist(smPayload({ status: 'posted' }));
+        if (typeof showToast === 'function') showToast('✅ Marked as posted');
+        smLoadPosts();
+      } catch (err) { alert('Failed: ' + err.message); }
     }
 
     function smSchedule() {

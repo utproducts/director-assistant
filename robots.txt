@@ -1,0 +1,5 @@
+# Director Assistant is an internal admin tool — not for public indexing.
+User-agent: *
+Disallow: /
+
+Sitemap: https://director-assistant.pages.dev/sitemap.xml
