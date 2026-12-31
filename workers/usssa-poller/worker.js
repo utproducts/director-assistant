@@ -22,12 +22,20 @@ const TARGET_EVENT_IDS = [
   411009,408658,408903
 ];
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Content-Type': 'application/json',
-};
+// CORS is opt-in via an allowlisted origin (env.ALLOWED_ORIGIN). No wildcard.
+function corsHeaders(env) {
+  const h = { 'Content-Type': 'application/json' };
+  if (env && env.ALLOWED_ORIGIN) {
+    h['Access-Control-Allow-Origin'] = env.ALLOWED_ORIGIN;
+    h['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+    h['Access-Control-Allow-Headers'] = 'Content-Type, X-API-Key';
+  }
+  return h;
+}
+// All data/admin endpoints require a secret header. Fails closed if POLLER_SECRET is unset.
+function authOk(request, env) {
+  return !!(env && env.POLLER_SECRET) && request.headers.get('x-api-key') === env.POLLER_SECRET;
+}
 
 const DIRECTOR_REGION_MAP = {
   'Cory Perreault': 'AZ1', 'Steve Hassett': 'FL1', 'Sebastian Hassett': 'FL1',
@@ -42,10 +50,16 @@ const DIRECTOR_REGION_MAP = {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const CORS_HEADERS = corsHeaders(env);
 
     // Handle CORS preflight
     if (request.method === 'OPTIONS') {
       return new Response(null, { headers: CORS_HEADERS });
+    }
+
+    // Gate every endpoint except the help text below. Requires X-API-Key: <POLLER_SECRET>.
+    if (url.pathname !== '/' && !authOk(request, env)) {
+      return new Response(JSON.stringify({ status: 'error', message: 'Unauthorized' }), { status: 401, headers: CORS_HEADERS });
     }
 
     // — GET /divisions ————————————————————————————————————————————————————————
@@ -111,7 +125,7 @@ export default {
         if (!age) return new Response(JSON.stringify({ status: 'error', message: 'age param required' }), { status: 400, headers: CORS_HEADERS });
         // Strip trailing "U" so "14U" → "14", matching "14Op", "14AA", "14AAA" etc.
         const agePrefix = age.replace(/U$/i, '');
-        let qs = 'select=team_name,team_city,team_state,manager_name,manager_email,manager_phone,division,entry_status,payment_status&division=ilike.' + encodeURIComponent('%' + agePrefix + '%') + '&order=team_name.asc&limit=400';
+        let qs = 'select=team_name,team_city,team_state,division,entry_status,payment_status&division=ilike.' + encodeURIComponent('%' + agePrefix + '%') + '&order=team_name.asc&limit=400';
         if (state && state !== 'all') qs += '&team_state=eq.' + encodeURIComponent(state);
         const resp = await fetch(env.SUPABASE_URL + '/rest/v1/usssa_registrations?' + qs, {
           headers: { 'apikey': env.SUPABASE_SERVICE_KEY, 'Authorization': 'Bearer ' + env.SUPABASE_SERVICE_KEY, 'Content-Type': 'application/json' }
@@ -131,7 +145,7 @@ export default {
       try {
         const eventId = url.searchParams.get('event_id') || '';
         if (!eventId) return new Response(JSON.stringify({ status: 'error', message: 'event_id param required' }), { status: 400, headers: CORS_HEADERS });
-        const qs = 'select=team_name,team_city,team_state,manager_name,manager_email,manager_phone,division,entry_status,payment_status&event_id=eq.' + encodeURIComponent(eventId) + '&order=division.asc,team_name.asc&limit=1000';
+        const qs = 'select=team_name,team_city,team_state,division,entry_status,payment_status&event_id=eq.' + encodeURIComponent(eventId) + '&order=division.asc,team_name.asc&limit=1000';
         const resp = await fetch(env.SUPABASE_URL + '/rest/v1/usssa_registrations?' + qs, {
           headers: { 'apikey': env.SUPABASE_SERVICE_KEY, 'Authorization': 'Bearer ' + env.SUPABASE_SERVICE_KEY, 'Content-Type': 'application/json' }
         });

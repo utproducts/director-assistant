@@ -3773,8 +3773,8 @@
             <tr style="animation: fadeIn 0.5s ease-in;" onclick="openThread('${(m.phone_from || '').replace(/'/g, '')}')">
               <td class="phone">${m.phone_from || '—'}</td>
               <td class="message">
-                <div class="question">${m.question || m.body || '—'}</div>
-                ${m.response ? `<div class="response">${m.response}</div>` : ''}
+                <div class="question">${escapeHtml(m.question || m.body) || '—'}</div>
+                ${m.response ? `<div class="response">${escapeHtml(m.response)}</div>` : ''}
               </td>
               <td><span class="status-badge ${m.status === 'forwarded' ? 'forwarded' : 'answered'}"><span class="status-dot ${m.status === 'forwarded' ? 'yellow' : 'green'}"></span> ${m.status === 'forwarded' ? 'Forwarded' : 'Answered'}</span></td>
               <td class="timestamp">Just now</td>
@@ -3994,8 +3994,8 @@
       var clean = (phone || '').replace(/\D/g, '').slice(-10);
       var match = _smsNameCache[clean];
       if (match && match.name) {
-        return '<div style="font-weight:600; color:var(--text-primary);">' + match.name + '</div>' +
-          (match.team ? '<div style="font-size:10px; color:var(--text-muted);">' + match.team + '</div>' : '') +
+        return '<div style="font-weight:600; color:var(--text-primary);">' + escapeHtml(match.name) + '</div>' +
+          (match.team ? '<div style="font-size:10px; color:var(--text-muted);">' + escapeHtml(match.team) + '</div>' : '') +
           '<div style="font-size:10px; color:var(--text-muted); font-family:monospace;">' + formatPhone(phone) + '</div>';
       }
       return '<div style="font-weight:600; color:var(--warning);">' + formatPhone(phone) + '</div>' +
@@ -4005,7 +4005,7 @@
     function smsNameShort(phone) {
       var clean = (phone || '').replace(/\D/g, '').slice(-10);
       var match = _smsNameCache[clean];
-      return (match && match.name) ? match.name : formatPhone(phone);
+      return (match && match.name) ? escapeHtml(match.name) : formatPhone(phone);
     }
 
     async function loadSmsLog() {
@@ -4050,8 +4050,8 @@
         <tr onclick="openThread('${(m.phone_from || m.from_number || '').replace(/'/g, '')}')">
           <td class="phone" style="min-width:140px;">${smsNameHtml(m.phone_from || m.from_number || '')}</td>
           <td class="message">
-            <div class="question">${m.question || m.body || '—'}</div>
-            ${m.response ? `<div class="response">${m.response}</div>` : ''}
+            <div class="question">${escapeHtml(m.question || m.body) || '—'}</div>
+            ${m.response ? `<div class="response">${escapeHtml(m.response)}</div>` : ''}
           </td>
           <td><span class="status-badge ${m.status === 'forwarded' ? 'forwarded' : 'answered'}"><span class="status-dot ${m.status === 'forwarded' ? 'yellow' : 'green'}"></span> ${m.status === 'forwarded' ? 'Forwarded' : 'Answered'}</span></td>
           <td class="timestamp">${timeAgo(m.created_at)}</td>
@@ -4064,8 +4064,8 @@
             <span class="sms-card-phone">${smsNameShort(m.phone_from || m.from_number || '')}</span>
             <span class="sms-card-time">${timeAgo(m.created_at)}</span>
           </div>
-          <div class="sms-card-question">${m.question || m.body || '—'}</div>
-          ${m.response ? `<div class="sms-card-response">↩ ${m.response}</div>` : ''}
+          <div class="sms-card-question">${escapeHtml(m.question || m.body) || '—'}</div>
+          ${m.response ? `<div class="sms-card-response">↩ ${escapeHtml(m.response)}</div>` : ''}
           <div class="sms-card-status">
             <span class="status-dot ${m.status === 'forwarded' ? 'yellow' : 'green'}"></span>
             ${m.status === 'forwarded' ? 'Forwarded' : 'Answered'}
@@ -6011,12 +6011,12 @@ var gcBadge = '<span style="color:#f59e0b;">Pending</span>';
         let html = '';
         if (m.question || m.body) {
           html += '<div style="display:flex; flex-direction:column; align-items:flex-start;">' +
-            '<div class="sms-bubble inbound">' + (m.question || m.body) + '</div>' +
+            '<div class="sms-bubble inbound">' + escapeHtml(m.question || m.body) + '</div>' +
             '<div class="sms-bubble-time">' + time + '</div></div>';
         }
         if (m.response) {
           html += '<div style="display:flex; flex-direction:column; align-items:flex-end;">' +
-            '<div class="sms-bubble ai">🤖 ' + m.response + '</div>' +
+            '<div class="sms-bubble ai">🤖 ' + escapeHtml(m.response) + '</div>' +
             '<div class="sms-bubble-time right">' + (m.status === 'forwarded' ? '⚠️ Forwarded' : '✓ Auto-replied') + ' · ' + time + '</div></div>';
         }
         return html;
